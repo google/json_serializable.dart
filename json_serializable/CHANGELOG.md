@@ -24,6 +24,9 @@
   `genericArgumentFactories` callbacks) while keeping `!` where needed for
   non-nullable type inference.
   ([#1515](https://github.com/google/json_serializable.dart/issues/1515))
+- `createJsonSchema`: nullable types (including collection items and map values)
+  now allow `null` in the generated schema.
+  ([#1626](https://github.com/google/json_serializable.dart/issues/1626))
 
 ## 6.15.2
 
