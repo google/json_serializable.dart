@@ -382,6 +382,7 @@ const _$JsonSchemaAccessorDocsTestJsonSchema = {
       'description': 'Options:\n\n* first\n* second',
     },
     'block': {'type': 'string', 'description': 'Block comment\n* item'},
+    'inlineBlock': {'type': 'string', 'description': '*Important* field'},
   },
   'required': ['viaAccessors'],
 };
@@ -411,4 +412,8 @@ class JsonSchemaAccessorDocsTest {
    * * item
    */
   String block = '';
+
+  // ignore: slash_for_doc_comments
+  /** *Important* field */
+  String inlineBlock = '';
 }

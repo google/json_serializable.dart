@@ -156,15 +156,16 @@ String? _docCommentText(String? comment) {
     }
   }
 
-  // Only a block comment has a leading `*` on each line. In a `///` comment a
-  // leading `*` is a Markdown list marker.
+  // Only a block comment has a leading `*` on continuation lines. In a `///`
+  // comment a leading `*` is a Markdown list marker.
   final linePrefix = isBlock ? '*' : '///';
   return text
-      .trim()
       .split('\n')
-      .map((line) {
-        line = line.trim();
-        if (line.startsWith(linePrefix)) {
+      .indexed
+      .map((entry) {
+        final (index, rawLine) = entry;
+        var line = rawLine.trim();
+        if ((!isBlock || index > 0) && line.startsWith(linePrefix)) {
           line = line.substring(linePrefix.length);
           if (line.startsWith(' ')) {
             line = line.substring(1);
