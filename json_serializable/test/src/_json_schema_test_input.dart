@@ -377,6 +377,10 @@ const _$JsonSchemaAccessorDocsTestJsonSchema = {
       'type': 'string',
       'description': 'Declared with a getter and setter',
     },
+    'viaSetterDoc': {
+      'type': 'string',
+      'description': 'Documented only on the setter',
+    },
     'bullets': {
       'type': 'string',
       'description': 'Options:\n\n* first\n* second',
@@ -384,7 +388,7 @@ const _$JsonSchemaAccessorDocsTestJsonSchema = {
     'block': {'type': 'string', 'description': 'Block comment\n* item'},
     'inlineBlock': {'type': 'string', 'description': '*Important* field'},
   },
-  'required': ['viaAccessors'],
+  'required': ['viaAccessors', 'viaSetterDoc'],
 };
 ''')
 @JsonSerializable(
@@ -399,6 +403,13 @@ class JsonSchemaAccessorDocsTest {
   String get viaAccessors => _viaAccessors;
 
   set viaAccessors(String value) => _viaAccessors = value.trim();
+
+  String _viaSetterDoc = '';
+
+  String get viaSetterDoc => _viaSetterDoc;
+
+  /// Documented only on the setter
+  set viaSetterDoc(String value) => _viaSetterDoc = value.trim();
 
   /// Options:
   ///

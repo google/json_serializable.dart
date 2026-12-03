@@ -116,9 +116,11 @@ Iterable<_PropertyInfo> _propertiesFor(
       defaultValueObj = param.computeConstantValue();
     }
 
-    // A property declared with a getter has no doc comment on its field.
+    // A property declared with accessors has no doc comment on its field.
     final description = _docCommentText(
-      field.documentationComment ?? field.getter?.documentationComment,
+      field.documentationComment ??
+          field.getter?.documentationComment ??
+          field.setter?.documentationComment,
     );
 
     bool calculateIsRequired() {
