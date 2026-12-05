@@ -52,17 +52,17 @@ class DefaultContainer extends Expression {
         final ifNull = defaultValue != null
             ? CodeExpression(Code(defaultValue))
             : literalNull;
-        return value.expression
-            .equalTo(literalNull)
-            .conditional(ifNull, value.output);
+        return nullCheckConditional(value.expression, ifNull, value.output);
       }
       value = value.output;
     }
 
     if (value is LambdaResult && defaultValue != null) {
-      return value.expression
-          .equalTo(literalNull)
-          .conditional(CodeExpression(Code(defaultValue)), value.asInvocation);
+      return nullCheckConditional(
+        value.expression,
+        CodeExpression(Code(defaultValue)),
+        value.asInvocation,
+      );
     }
 
     if (defaultValue != null) {

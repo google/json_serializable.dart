@@ -687,6 +687,141 @@ checkEquals(decoded.ratio, const ExtDouble(2.0));
 checkEquals(decoded.tagged, const TaggedId(99));
 ''',
           ),
+
+          // 13. issue945_checked_object_from_json_no_unnecessary_cast
+          CodegenCase(
+            id: 'issue945_checked_object_from_json_no_unnecessary_cast',
+            elementName: 'CheckedObjectFromJsonModel',
+            declarations: r'''
+class Hosted945 {
+  final Object data;
+  const Hosted945(this.data);
+  factory Hosted945.fromJson(Object data) => Hosted945(data);
+}
+
+class Outer945 {
+  final Hosted945 inner;
+  const Outer945(this.inner);
+  factory Outer945.fromJson(Hosted945 data) => Outer945(data);
+}
+
+Hosted945 _fromObj945(Object d) => Hosted945(d);
+Hosted945? _fromObjOpt945(Object d) => Hosted945(d);
+Object? _readVal945(Map m, String k) => m[k];
+
+class _Conv945 implements JsonConverter<Hosted945, Object> {
+  const _Conv945();
+  @override
+  Hosted945 fromJson(Object json) => Hosted945(json);
+  @override
+  Object toJson(Hosted945 object) => object.data;
+}
+
+@JsonSerializable(anyMap: true, checked: true, createToJson: false)
+class CheckedObjectFromJsonModel {
+  @JsonKey(disallowNullValue: true)
+  final Hosted945? hosted;
+  @JsonKey(readValue: _readVal945)
+  final Hosted945? readVal;
+  final Hosted945 reqHosted, defHosted;
+  final Outer945? outer;
+  @JsonKey(defaultValue: 'd')
+  final Object defObj;
+  @JsonKey(defaultValue: 'od')
+  final Object? defOptObj;
+  final Object reqObj;
+  @JsonKey(fromJson: _fromObj945)
+  final Hosted945? fnOpt;
+  @JsonKey(fromJson: _fromObj945)
+  final Hosted945 fnReq, fnDef;
+  @JsonKey(fromJson: _fromObjOpt945)
+  final Hosted945 fnOptRetDef;
+  @_Conv945()
+  final Hosted945 convDef, convReq;
+  final List<Hosted945?> list;
+  final Map<String, Hosted945?> map;
+  Hosted945? setter;
+
+  CheckedObjectFromJsonModel(
+    this.reqHosted, this.defObj, this.reqObj, this.fnReq, this.convReq,
+    this.list, this.map, {
+    this.hosted, this.readVal, this.defHosted = const Hosted945('d'),
+    this.outer, this.defOptObj, this.fnOpt, this.fnDef = const Hosted945('d'),
+    this.fnOptRetDef = const Hosted945('d'),
+    this.convDef = const Hosted945('d'),
+  });
+
+  factory CheckedObjectFromJsonModel.fromJson(Map json) =>
+      _$CheckedObjectFromJsonModelFromJson(json);
+}
+''',
+            runtimeCheck: r'''
+final base = {
+  'reqHosted': 'r', 'reqObj': 7, 'fnReq': 'fr', 'convReq': 'cr',
+  'list': [null, 'i'], 'map': {'a': null, 'b': 'v'},
+};
+final a = CheckedObjectFromJsonModel.fromJson(base);
+check(a.hosted == null && a.readVal == null && a.outer == null);
+checkEquals([a.defHosted.data, a.defObj, a.defOptObj, a.fnDef.data,
+    a.fnOptRetDef.data, a.convDef.data], ['d', 'd', 'od', 'd', 'd', 'd']);
+final b = CheckedObjectFromJsonModel.fromJson({
+  ...base, 'hosted': 'h', 'readVal': 'rv', 'defHosted': 'h2', 'outer': 'o',
+  'defObj': 42, 'defOptObj': 9, 'fnOpt': 'f1', 'fnDef': 'f2',
+  'fnOptRetDef': 'f3', 'convDef': 'c1', 'setter': 's',
+});
+checkEquals([b.hosted?.data, b.readVal?.data, b.outer?.inner.data, b.defObj,
+    b.defOptObj, b.fnOptRetDef.data, b.convDef.data, b.setter?.data],
+    ['h', 'rv', 'o', 42, 9, 'f3', 'c1', 's']);
+''',
+          ),
+
+          // 14. issue945_unchecked_and_generic_object_from_json
+          CodegenCase(
+            id: 'issue945_unchecked_and_generic_object_from_json',
+            elementName: 'UncheckedAndGenericObjectModel',
+            declarations: r'''
+class ObjBox945<T> {
+  final T value;
+  ObjBox945(this.value);
+  factory ObjBox945.fromJson(
+    Map<String, dynamic> json, T Function(Object? json) fromJsonT,
+  ) => ObjBox945(fromJsonT(json['value']));
+}
+
+class DynBox945<T> {
+  final T value;
+  DynBox945(this.value);
+  factory DynBox945.fromJson(
+    Map<String, dynamic> json, T Function(dynamic json) fromJsonT,
+  ) => DynBox945(fromJsonT(json['value']));
+}
+
+@JsonSerializable(createToJson: false)
+class UncheckedAndGenericObjectModel {
+  Hosted945? hosted;
+  @JsonKey(defaultValue: 'd')
+  late Object defObj;
+  late ObjBox945<Hosted945?> genOpt;
+  late ObjBox945<Hosted945> genReq;
+  late DynBox945<Hosted945?> dynOpt;
+  late ObjBox945<ObjBox945<Hosted945>?> shadowed;
+
+  UncheckedAndGenericObjectModel();
+
+  factory UncheckedAndGenericObjectModel.fromJson(Map<String, dynamic> json) =>
+      _$UncheckedAndGenericObjectModelFromJson(json);
+}
+''',
+            runtimeCheck: r'''
+final d = UncheckedAndGenericObjectModel.fromJson({
+  'hosted': 'h', 'genOpt': {'value': 'go'}, 'genReq': {'value': 'gr'},
+  'dynOpt': {'value': 'do'}, 'shadowed': {'value': {'value': 'sh'}},
+});
+checkEquals([d.hosted?.data, d.defObj, d.genOpt.value?.data,
+    d.genReq.value.data, d.dynOpt.value?.data, d.shadowed.value?.value.data],
+    ['h', 'd', 'go', 'gr', 'do', 'sh']);
+''',
+          ),
         ],
       );
 

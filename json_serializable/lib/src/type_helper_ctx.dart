@@ -89,16 +89,15 @@ class TypeHelperCtx
       if (defaultValue != null &&
           !targetType.isNullableType &&
           fromJsonData.returnType.isNullableType) {
-        return expression
-            .equalTo(literalNull)
-            .conditional(
-              CodeExpression(Code(defaultValue)),
-              value.ifNullThen(
-                CodeExpression(
-                  Code(DefaultContainer.wrapDefaultValue(defaultValue)),
-                ),
-              ),
-            );
+        return nullCheckConditional(
+          expression,
+          CodeExpression(Code(defaultValue)),
+          value.ifNullThen(
+            CodeExpression(
+              Code(DefaultContainer.wrapDefaultValue(defaultValue)),
+            ),
+          ),
+        );
       }
       if (defaultValue == null &&
           targetType.isNullableType &&
