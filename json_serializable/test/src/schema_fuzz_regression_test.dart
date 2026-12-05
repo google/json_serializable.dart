@@ -216,6 +216,134 @@ if (props.containsKey('_privateCache') || !props.containsKey('publicId')) {
 }
 ''',
   ),
+  CodegenCase(
+    id: 'issue1334_include_from_json_false_parity',
+    elementName: 'SchemaIncludeFromJsonFalseCase',
+    declarations: r'''
+@JsonSerializable(createJsonSchema: true)
+class SchemaIncludeFromJsonFalseCase {
+  final int id;
+
+  @JsonKey(includeFromJson: false)
+  int omittedInitialized = 1;
+
+  @JsonKey(includeFromJson: false)
+  int omittedUninitialized;
+
+  @JsonKey(includeFromJson: false, includeToJson: true)
+  int toJsonOnly = 2;
+
+  @JsonKey(includeFromJson: false, includeToJson: true)
+  final int toJsonOnlyFinal = 3;
+
+  @JsonKey(includeFromJson: false, includeToJson: true)
+  int get toJsonOnlyGetter => id + 1;
+
+  @JsonKey(includeToJson: false)
+  int fromJsonOnly = 4;
+
+  final int ctorAnnotatedOmitted;
+
+  @JsonKey(includeFromJson: false, includeToJson: true)
+  final int _privateToJsonOnly = 5;
+
+  @JsonKey(includeFromJson: true)
+  int _privateFromJson = 6;
+
+  @JsonKey(includeFromJson: true, includeToJson: false)
+  int _privateFromJsonNoToJson = 7;
+
+  SchemaIncludeFromJsonFalseCase(
+    this.id, {
+    @JsonKey(includeFromJson: false) this.ctorAnnotatedOmitted = 8,
+  }) : omittedUninitialized = 9;
+
+  int get usePrivates =>
+      _privateToJsonOnly + _privateFromJson + _privateFromJsonNoToJson;
+
+  factory SchemaIncludeFromJsonFalseCase.fromJson(Map<String, dynamic> json) =>
+      _$SchemaIncludeFromJsonFalseCaseFromJson(json);
+  Map<String, dynamic> toJson() => _$SchemaIncludeFromJsonFalseCaseToJson(this);
+  static Map<String, Object?> get schema =>
+      _$SchemaIncludeFromJsonFalseCaseJsonSchema;
+}
+''',
+    runtimeCheck: r'''
+final instance = SchemaIncludeFromJsonFalseCase(10);
+final encoded = instance.toJson();
+final props = SchemaIncludeFromJsonFalseCase.schema['properties'] as Map;
+final required =
+    (SchemaIncludeFromJsonFalseCase.schema['required'] as List?) ?? const [];
+final expectedKeys = <String>{
+  'id',
+  'toJsonOnly',
+  'toJsonOnlyFinal',
+  'toJsonOnlyGetter',
+  '_privateToJsonOnly',
+  '_privateFromJson',
+};
+if (encoded.keys.length != expectedKeys.length ||
+    !encoded.keys.every(expectedKeys.contains)) {
+  throw StateError('Unexpected toJson keys: ${encoded.keys}');
+}
+if (props.keys.length != expectedKeys.length ||
+    !props.keys.every(expectedKeys.contains)) {
+  throw StateError('Schema properties do not match toJson: ${props.keys}');
+}
+if (required.contains('omittedUninitialized') ||
+    required.contains('omittedInitialized')) {
+  throw StateError('Omitted fields marked required: $required');
+}
+''',
+  ),
+  CodegenCase(
+    id: 'issue1334_create_factory_false_to_json_schema_parity',
+    elementName: 'SchemaCreateFactoryFalseCase',
+    declarations: r'''
+@JsonSerializable(createFactory: false, createJsonSchema: true)
+class SchemaCreateFactoryFalseCase {
+  final int id;
+  final int constantField = 42;
+  int get computed => id * 2;
+
+  @JsonKey(includeFromJson: false)
+  final int omittedFinal = 1;
+
+  @JsonKey(includeFromJson: false)
+  int get omittedGetter => 2;
+
+  @JsonKey(includeFromJson: false, includeToJson: true)
+  final int explicitFinal = 3;
+
+  // ignore: unused_field
+  final int _privateField = 4;
+
+  SchemaCreateFactoryFalseCase(this.id);
+
+  Map<String, dynamic> toJson() => _$SchemaCreateFactoryFalseCaseToJson(this);
+  static Map<String, Object?> get schema =>
+      _$SchemaCreateFactoryFalseCaseJsonSchema;
+}
+''',
+    runtimeCheck: r'''
+final encoded = SchemaCreateFactoryFalseCase(5).toJson();
+final props = SchemaCreateFactoryFalseCase.schema['properties'] as Map;
+final expectedKeys = <String>{
+  'id',
+  'constantField',
+  'computed',
+  'explicitFinal',
+};
+if (encoded.keys.length != expectedKeys.length ||
+    !encoded.keys.every(expectedKeys.contains)) {
+  throw StateError('Unexpected toJson keys: ${encoded.keys}');
+}
+if (props.keys.length != expectedKeys.length ||
+    !props.keys.every(expectedKeys.contains)) {
+  throw StateError('Schema properties do not match toJson: ${props.keys}');
+}
+''',
+  ),
 ];
 
 void main() {

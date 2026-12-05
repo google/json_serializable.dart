@@ -60,19 +60,23 @@ Iterable<_PropertyInfo> _propertiesFor(
   final accessibleFields = sortedFields.where((f) {
     final jsonKey = jsonKeyForField(f, config);
 
-    if (!f.isPublic &&
-        !jsonKey.explicitYesFromJson &&
-        !jsonKey.explicitYesToJson) {
-      return false;
-    }
-
-    if (jsonKey.explicitNoToJson) {
+    // Match `toJson` field inclusion: explicit `includeToJson`, then
+    // `includeFromJson`, then field visibility.
+    final includeInToJson =
+        jsonKey.includeToJson ?? jsonKey.includeFromJson ?? f.isPublic;
+    if (!includeInToJson) {
       return false;
     }
 
     // Fields without a getter are not included.
     if (f.getter == null) {
       return false;
+    }
+
+    // Without a factory, `toJson` does not prune non-constructor getters or
+    // final fields.
+    if (!config.createFactory && config.createToJson) {
+      return true;
     }
 
     // Writable fields are included.
@@ -82,7 +86,7 @@ Iterable<_PropertyInfo> _propertiesFor(
     }
 
     // Getter-only fields are included if explicitly annotated for `toJson`...
-    if (jsonKey.includeToJson == true) {
+    if (jsonKey.explicitYesToJson) {
       return true;
     }
 
@@ -98,9 +102,6 @@ Iterable<_PropertyInfo> _propertiesFor(
     // Default Value validation logic...
     DartObject? defaultValueObj;
     if (!annotations.isNull) {
-      final ignore = annotations.read('ignore').literalValue as bool? ?? false;
-      if (ignore) return null;
-
       final defaultValueField = annotations.read('defaultValue');
       if (!defaultValueField.isNull) {
         defaultValueObj = defaultValueField.objectValue;
@@ -141,7 +142,7 @@ Iterable<_PropertyInfo> _propertiesFor(
       defaultValue: defaultValueObj,
       description: description,
     );
-  }).whereType<_PropertyInfo>();
+  });
 }
 
 /// Returns the text of the doc [comment] without its `///` or `/** */`

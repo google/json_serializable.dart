@@ -18,6 +18,11 @@
 - Report an error when a `JsonKey.fromJson` or `JsonKey.toJson` function is not
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
+- `createJsonSchema`: match `toJson` field inclusion rules by omitting fields
+  with `@JsonKey(includeFromJson: false)` unless `includeToJson: true` is also
+  set, and including getters and non-constructor `final` fields when
+  `createFactory: false` and `createToJson: true`.
+  ([#1334](https://github.com/google/json_serializable.dart/issues/1334))
 
 ## 6.15.2
 
