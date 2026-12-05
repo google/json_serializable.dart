@@ -97,10 +97,17 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
 
     final namedArgs = <String, Expression>{
       if (unknownEnumValue != null)
-        'unknownValue': CodeExpression(Code(unknownEnumValue)),
+        'unknownValue':
+            unknownEnumValue == jsonKeyNullForUndefinedEnumValueFieldName
+            ? referJsonAnnotation(
+                context.classElement.library,
+                'JsonKey',
+              ).property('nullForUndefinedEnumValue')
+            : CodeExpression(Code(unknownEnumValue)),
     };
 
-    final decoded = refer(
+    final decoded = referJsonAnnotation(
+      context.classElement.library,
       functionName,
     ).call([refer(constMapName(targetType)), expr], namedArgs);
     if (!targetType.isNullableType && nullEnumValue != null) {

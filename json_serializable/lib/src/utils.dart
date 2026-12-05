@@ -468,3 +468,74 @@ Expression? defaultDecodeLogic(
 const jsonSerializableChecker = TypeChecker.fromUrl(
   'package:json_annotation/src/json_serializable.dart#JsonSerializable',
 );
+
+/// Runtime symbols from `package:json_annotation` that may be emitted into
+/// generated code.
+const jsonAnnotationRuntimeSymbols = [
+  r'$checkedCreate',
+  r'$checkKeys',
+  r'$enumDecode',
+  r'$enumDecodeNullable',
+  'JsonKey',
+];
+
+const _generatedLocalNames = {
+  'json',
+  'val',
+  'v',
+  'e',
+  'k',
+  'value',
+  r'$checkedConvert',
+  r'$jsonValue',
+};
+
+/// Returns the import prefix to use when referencing [symbolName] from
+/// `package:json_annotation` within [library], or `null` if it is accessible
+/// without a prefix (or cannot be resolved through any prefix).
+String? jsonAnnotationPrefix(LibraryElement library, String symbolName) {
+  final fragment = library.firstFragment;
+  if (_isFromJsonAnnotation(
+    fragment.scope.lookup(symbolName).getter,
+    symbolName,
+  )) {
+    return null;
+  }
+
+  String? fallbackPrefix;
+  for (final prefix in fragment.prefixes) {
+    final prefixName = prefix.name;
+    if (prefixName == null || prefixName.isEmpty) continue;
+    if (prefix.fragments.any((f) => f.isDeferred)) continue;
+    if (fragment.scope.lookup(prefixName).getter != prefix) continue;
+    if (_isFromJsonAnnotation(
+      prefix.scope.lookup(symbolName).getter,
+      symbolName,
+    )) {
+      if (!_generatedLocalNames.contains(prefixName)) {
+        return prefixName;
+      }
+      fallbackPrefix ??= prefixName;
+    }
+  }
+  return fallbackPrefix;
+}
+
+/// Returns a `code_builder` [Expression] referencing [symbolName] from
+/// `package:json_annotation` in [library], prefixed if required.
+Expression referJsonAnnotation(LibraryElement library, String symbolName) {
+  final prefix = jsonAnnotationPrefix(library, symbolName);
+  return prefix == null
+      ? refer(symbolName)
+      : refer(prefix).property(symbolName);
+}
+
+bool _isFromJsonAnnotation(Element? element, String symbolName) {
+  if (element == null || element is MultiplyDefinedElement) return false;
+  if (element.name != symbolName) return false;
+  final uri = element.library?.uri;
+  return uri != null &&
+      (uri.isScheme('package') || uri.isScheme('asset')) &&
+      uri.pathSegments.isNotEmpty &&
+      uri.pathSegments.first == 'json_annotation';
+}
