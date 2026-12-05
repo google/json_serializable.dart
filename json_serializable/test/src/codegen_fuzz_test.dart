@@ -1485,7 +1485,7 @@ List<CodegenCase> _buildFieldMatrixAndExtraMapCases() {
         elementName: className,
         declarations:
             '''
-@JsonSerializable()
+@JsonSerializable(createJsonSchema: true)
 class $className {
   $className();
 
@@ -1500,6 +1500,8 @@ class $className {
       _\$${className}FromJson(json);
 
   Map<String, dynamic> toJson() => _\$${className}ToJson(this);
+
+  static Map<String, Object?> get schema => _\$${className}JsonSchema;
 
   @override
   String toString() => '$className: $fieldName: \$$fieldName';
@@ -1517,6 +1519,18 @@ if (!jsonRoundTripEquals(withInstance.toJson(), $expectedWithMapCode)) {
 }
 if (!jsonRoundTripEquals(withoutInstance.toJson(), $expectedWithoutMapCode)) {
   throw StateError('Unexpected without toJson for $className');
+}
+final schemaProps = $className.schema['properties'] as Map<String, Object?>;
+final expectedSchemaKeys = <String>{
+  'aField',
+  if ($effectiveToJson) 'field',
+  'zField',
+};
+if (schemaProps.keys.length != expectedSchemaKeys.length ||
+    !schemaProps.keys.every(expectedSchemaKeys.contains)) {
+  throw StateError(
+    'Unexpected schema properties for $className: \${schemaProps.keys}',
+  );
 }
 ''',
       ),

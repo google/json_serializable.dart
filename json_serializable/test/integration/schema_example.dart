@@ -86,6 +86,12 @@ final class ComprehensiveNested {
   @JsonKey(includeFromJson: false)
   int noIncludeFromJson = 4;
 
+  @JsonKey(includeFromJson: false)
+  int uninitializedNoIncludeFromJson;
+
+  @JsonKey(includeFromJson: false, includeToJson: true)
+  int noIncludeFromJsonYesToJson = 4;
+
   /// Writable field comment
   ///
   /// With a second line.
@@ -105,7 +111,7 @@ final class ComprehensiveNested {
   @JsonKey(includeToJson: false)
   int get getterExcluded => 9;
 
-  ComprehensiveNested();
+  ComprehensiveNested() : uninitializedNoIncludeFromJson = 4;
 
   factory ComprehensiveNested.fromJson(Map<String, dynamic> json) =>
       _$ComprehensiveNestedFromJson(json);

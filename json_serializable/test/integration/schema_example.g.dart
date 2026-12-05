@@ -109,7 +109,7 @@ const _$SchemaExampleJsonSchema = {
     'ComprehensiveNested': {
       'type': 'object',
       'properties': {
-        'noIncludeFromJson': {'type': 'integer'},
+        'noIncludeFromJsonYesToJson': {'type': 'integer'},
         'writableField': {
           'type': 'integer',
           'description': 'Writable field comment\n\nWith a second line.',
@@ -148,6 +148,7 @@ ComprehensiveNested _$ComprehensiveNestedFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$ComprehensiveNestedToJson(
   ComprehensiveNested instance,
 ) => <String, dynamic>{
+  'noIncludeFromJsonYesToJson': instance.noIncludeFromJsonYesToJson,
   'writableField': instance.writableField,
   'regexChecks': instance.regexChecks,
   'renamed_field': instance.renamedField,
@@ -158,7 +159,7 @@ const _$ComprehensiveNestedJsonSchema = {
   r'$schema': 'https://json-schema.org/draft/2020-12/schema',
   'type': 'object',
   'properties': {
-    'noIncludeFromJson': {'type': 'integer'},
+    'noIncludeFromJsonYesToJson': {'type': 'integer'},
     'writableField': {
       'type': 'integer',
       'description': 'Writable field comment\n\nWith a second line.',
