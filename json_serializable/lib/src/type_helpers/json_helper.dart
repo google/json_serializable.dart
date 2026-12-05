@@ -157,12 +157,16 @@ class JsonHelper extends TypeHelper<TypeHelperContextWithConfig> {
 
 List<Expression> _helperParams(
   Expression? Function(DartType, Expression) execute,
-  TypeParameterType Function(FormalParameterElement, Element) paramMapper,
+  ({TypeParameterType typeParam, bool isNullableObjectParam}) Function(
+    FormalParameterElement,
+    Element,
+  )
+  paramMapper,
   InterfaceType type,
   Iterable<FormalParameterElement> positionalParams,
   Element targetElement,
 ) {
-  final rest = <TypeParameterType>[];
+  final rest = <({TypeParameterType typeParam, bool isNullableObjectParam})>[];
   for (var param in positionalParams) {
     rest.add(paramMapper(param, targetElement));
   }
@@ -175,12 +179,17 @@ List<Expression> _helperParams(
 
   for (var helperArg in rest) {
     final typeParamIndex = type.element.typeParameters.indexOf(
-      helperArg.element,
+      helperArg.typeParam.element,
     );
 
     // TODO: throw here if `typeParamIndex` is -1 ?
     final typeArg = type.typeArguments[typeParamIndex];
-    final body = execute(typeArg, refer(_helperLambdaParam))!;
+    final body = execute(
+      typeArg,
+      helperArg.isNullableObjectParam
+          ? nullableObjectReference(_helperLambdaParam)
+          : refer(_helperLambdaParam),
+    )!;
     args.add(
       Method(
         (m) => m
@@ -196,7 +205,7 @@ List<Expression> _helperParams(
   return args;
 }
 
-TypeParameterType _decodeHelper(
+({TypeParameterType typeParam, bool isNullableObjectParam}) _decodeHelper(
   FormalParameterElement param,
   Element targetElement,
 ) {
@@ -209,14 +218,18 @@ TypeParameterType _decodeHelper(
 
     if (param.name == fromJsonForName(funcReturnType.element!.name!)) {
       final funcParamType = type.normalParameterTypes.single;
+      final isNullableObjectParam =
+          funcParamType.isDartCoreObject && funcParamType.isNullableType;
 
-      if (((funcParamType.isDartCoreObject && funcParamType.isNullableType) ||
-              funcParamType is DynamicType) &&
+      if ((isNullableObjectParam || funcParamType is DynamicType) &&
           (targetElement.enclosingElement is! InterfaceElement ||
               (targetElement.enclosingElement as InterfaceElement)
                   .typeParameters
                   .contains(funcReturnType.element))) {
-        return funcReturnType as TypeParameterType;
+        return (
+          typeParam: funcReturnType as TypeParameterType,
+          isNullableObjectParam: isNullableObjectParam,
+        );
       }
     }
   }
@@ -231,7 +244,7 @@ TypeParameterType _decodeHelper(
   );
 }
 
-TypeParameterType _encodeHelper(
+({TypeParameterType typeParam, bool isNullableObjectParam}) _encodeHelper(
   FormalParameterElement param,
   Element targetElement,
 ) {
@@ -247,7 +260,7 @@ TypeParameterType _encodeHelper(
         (targetElement.enclosingElement is! InterfaceElement ||
             (targetElement.enclosingElement as InterfaceElement).typeParameters
                 .contains(funcParamType.element))) {
-      return funcParamType;
+      return (typeParam: funcParamType, isNullableObjectParam: false);
     }
   }
 

@@ -18,6 +18,11 @@
 - Report an error when a `JsonKey.fromJson` or `JsonKey.toJson` function is not
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
+- Omit unnecessary `as Object` and `as Object?` casts in generated `fromJson`
+  code when decoding local `Object?` parameters (such as in `checked: true`
+  factories and `genericArgumentFactories` helpers) after a `null` check or
+  with a default value.
+  ([#945](https://github.com/google/json_serializable.dart/issues/945))
 
 ## 6.15.2
 
