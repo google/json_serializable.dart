@@ -7,7 +7,6 @@ import 'package:code_builder/code_builder.dart' hide RecordType;
 import 'package:source_helper/source_helper.dart';
 
 import '../constants.dart';
-import '../enum_utils.dart';
 import '../lambda_result.dart';
 import '../shared_checkers.dart';
 import '../type_helper.dart';
@@ -42,18 +41,13 @@ class MapHelper extends TypeHelper<TypeHelperContextWithConfig> {
     final customKeyConverter = const JsonConverterHelper(
       forMapKey: true,
     ).serialize(keyType, refer(keyParam), context);
-    var subKeyValue =
+    final subKeyValue =
         customKeyConverter ??
         _forType(
           keyType,
           dateTimeUtc: context.config.dateTimeUtc,
         )?.serialize(keyType, refer(keyParam), false) ??
         context.serialize(keyType, refer(keyParam));
-    if (customKeyConverter == null &&
-        keyType.isEnum &&
-        (enumEncodedValues(keyType)?.any((v) => v is int) ?? false)) {
-      subKeyValue = subKeyValue!.property('toString').call([]);
-    }
     final subKeyValueStr = toCodeString(subKeyValue);
 
     if (closureArg == subFieldValueStr && keyParam == subKeyValueStr) {

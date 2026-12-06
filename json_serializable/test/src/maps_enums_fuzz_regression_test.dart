@@ -36,6 +36,55 @@ enum EnumIntVal {
   b,
 }
 
+enum Slot {
+  @JsonValue(1)
+  slot1,
+  @JsonValue(2)
+  slot2,
+  @JsonValue('3')
+  slot3,
+  @JsonValue('01')
+  leadingZero,
+}
+
+enum EnumStringNumVal {
+  @JsonValue('1')
+  one,
+  @JsonValue('2')
+  two,
+}
+
+enum CollidingSlot {
+  @JsonValue(1)
+  intOne,
+  @JsonValue('1')
+  stringOne,
+}
+
+enum EnumNullIntVal {
+  @JsonValue(1)
+  one,
+  @JsonValue(null)
+  nil,
+}
+
+class CollidingSlotKeyConverter implements JsonConverter<CollidingSlot, String> {
+  const CollidingSlotKeyConverter();
+
+  @override
+  CollidingSlot fromJson(String json) => switch (json) {
+    'int:1' => CollidingSlot.intOne,
+    'str:1' => CollidingSlot.stringOne,
+    _ => throw ArgumentError.value(json),
+  };
+
+  @override
+  String toJson(CollidingSlot object) => switch (object) {
+    CollidingSlot.intOne => 'int:1',
+    CollidingSlot.stringOne => 'str:1',
+  };
+}
+
 @JsonEnum(valueField: 'getterV')
 enum EnumGetterVal {
   a,
@@ -378,6 +427,326 @@ if (decoded.a != Audit38dEnum.firstVal) {
   throw StateError('Expected Audit38dEnum.firstVal, got ${decoded.a}');
 }
 ''',
+      ),
+      CodegenCase(
+        id: 'issue1362_mixed_int_string_enum_map_key',
+        elementName: 'SlotMapHolder',
+        declarations: r'''
+@JsonSerializable()
+class SlotMapHolder {
+  final Map<Slot, String> inv;
+
+  SlotMapHolder({required this.inv});
+
+  factory SlotMapHolder.fromJson(Map<String, dynamic> json) =>
+      _$SlotMapHolderFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SlotMapHolderToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final object = SlotMapHolder(
+  inv: {
+    Slot.slot1: 'ww',
+    Slot.slot2: 'yy',
+    Slot.slot3: 'xx',
+    Slot.leadingZero: 'zz',
+  },
+);
+final json = object.toJson();
+final invMap = json['inv'];
+if (invMap is! Map<String, dynamic> ||
+    invMap['1'] != 'ww' ||
+    invMap['2'] != 'yy' ||
+    invMap['3'] != 'xx' ||
+    invMap['01'] != 'zz') {
+  throw StateError('Unexpected toJson map: $invMap (${invMap.runtimeType})');
+}
+final directDecoded = SlotMapHolder.fromJson(json);
+final decoded = SlotMapHolder.fromJson(
+  jsonDecode(jsonEncode(json)) as Map<String, dynamic>,
+);
+for (final result in [directDecoded, decoded]) {
+  if (result.inv[Slot.slot1] != 'ww' ||
+      result.inv[Slot.slot2] != 'yy' ||
+      result.inv[Slot.slot3] != 'xx' ||
+      result.inv[Slot.leadingZero] != 'zz') {
+    throw StateError('Round-trip mismatch: ${result.inv}');
+  }
+}
+for (final badKey in ['4', ' 1 ', '+1']) {
+  var threw = false;
+  try {
+    SlotMapHolder.fromJson(<String, dynamic>{
+      'inv': <String, dynamic>{badKey: 'bad'},
+    });
+  } on ArgumentError {
+    threw = true;
+  }
+  if (!threw) {
+    throw StateError('Expected ArgumentError for key "$badKey"');
+  }
+}
+''',
+      ),
+      CodegenCase(
+        id: 'issue1362_enum_map_key_any_map',
+        elementName: 'EnumKeyAnyMapHolder',
+        declarations: r'''
+@JsonSerializable(anyMap: true)
+class EnumKeyAnyMapHolder {
+  final Map<Slot, String> inv;
+  final Map<EnumIntVal, String> ints;
+
+  EnumKeyAnyMapHolder({required this.inv, required this.ints});
+
+  factory EnumKeyAnyMapHolder.fromJson(Map json) =>
+      _$EnumKeyAnyMapHolderFromJson(json);
+
+  Map<String, dynamic> toJson() => _$EnumKeyAnyMapHolderToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final fromStrings = EnumKeyAnyMapHolder.fromJson(<dynamic, dynamic>{
+  'inv': <dynamic, dynamic>{'1': 'a', '3': 'b', '01': 'c'},
+  'ints': <dynamic, dynamic>{'10': 'ten', '20': 'twenty'},
+});
+if (fromStrings.inv[Slot.slot1] != 'a' ||
+    fromStrings.inv[Slot.slot3] != 'b' ||
+    fromStrings.inv[Slot.leadingZero] != 'c' ||
+    fromStrings.ints[EnumIntVal.a] != 'ten' ||
+    fromStrings.ints[EnumIntVal.b] != 'twenty') {
+  throw StateError('String-key anyMap mismatch: $fromStrings');
+}
+final fromInts = EnumKeyAnyMapHolder.fromJson(<dynamic, dynamic>{
+  'inv': <dynamic, dynamic>{1: 'a', '3': 'b', '01': 'c'},
+  'ints': <dynamic, dynamic>{10: 'ten', 20: 'twenty'},
+});
+if (fromInts.inv[Slot.slot1] != 'a' ||
+    fromInts.inv[Slot.slot3] != 'b' ||
+    fromInts.inv[Slot.leadingZero] != 'c' ||
+    fromInts.ints[EnumIntVal.a] != 'ten' ||
+    fromInts.ints[EnumIntVal.b] != 'twenty') {
+  throw StateError('Int-key anyMap mismatch: $fromInts');
+}
+final roundTripped = EnumKeyAnyMapHolder.fromJson(
+  jsonDecode(jsonEncode(fromInts.toJson())) as Map,
+);
+if (roundTripped.inv[Slot.slot1] != 'a' ||
+    roundTripped.inv[Slot.slot3] != 'b' ||
+    roundTripped.ints[EnumIntVal.a] != 'ten') {
+  throw StateError('JSON round-trip mismatch');
+}
+for (final badKey in [null, true, 99]) {
+  var threw = false;
+  try {
+    EnumKeyAnyMapHolder.fromJson(<dynamic, dynamic>{
+      'inv': <dynamic, dynamic>{badKey: 'bad'},
+      'ints': <dynamic, dynamic>{},
+    });
+  } on ArgumentError {
+    threw = true;
+  }
+  if (!threw) {
+    throw StateError('Expected ArgumentError for anyMap key $badKey');
+  }
+}
+''',
+      ),
+      CodegenCase(
+        id: 'issue1362_pure_string_numeric_enum_map_key',
+        elementName: 'NumericStringEnumMapHolder',
+        declarations: r'''
+@JsonSerializable()
+class NumericStringEnumMapHolder {
+  final Map<EnumStringNumVal, String> items;
+
+  NumericStringEnumMapHolder(this.items);
+
+  factory NumericStringEnumMapHolder.fromJson(Map<String, dynamic> json) =>
+      _$NumericStringEnumMapHolderFromJson(json);
+
+  Map<String, dynamic> toJson() => _$NumericStringEnumMapHolderToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = NumericStringEnumMapHolder({
+  EnumStringNumVal.one: 'first',
+  EnumStringNumVal.two: 'second',
+});
+final decoded = NumericStringEnumMapHolder.fromJson(
+  jsonDecode(jsonEncode(inst.toJson())) as Map<String, dynamic>,
+);
+if (decoded.items[EnumStringNumVal.one] != 'first' ||
+    decoded.items[EnumStringNumVal.two] != 'second') {
+  throw StateError('Round-trip mismatch: ${decoded.items}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'issue1362_same_enum_key_and_value_with_unknown_enum_value',
+        elementName: 'SlotKeyAndValueHolder',
+        declarations: r'''
+@JsonSerializable()
+class SlotKeyAndValueHolder {
+  final Slot single;
+  @JsonKey(unknownEnumValue: Slot.slot1)
+  final Map<Slot, Slot> mapping;
+  @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+  final Map<Slot, Slot?> nullableValues;
+
+  SlotKeyAndValueHolder({
+    required this.single,
+    required this.mapping,
+    required this.nullableValues,
+  });
+
+  factory SlotKeyAndValueHolder.fromJson(Map<String, dynamic> json) =>
+      _$SlotKeyAndValueHolderFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SlotKeyAndValueHolderToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = SlotKeyAndValueHolder(
+  single: Slot.slot1,
+  mapping: {Slot.slot1: Slot.slot2, Slot.slot3: Slot.slot3},
+  nullableValues: {Slot.slot1: Slot.slot1, Slot.slot3: null},
+);
+final json = jsonDecode(jsonEncode(inst.toJson())) as Map<String, dynamic>;
+if (json['single'] != 1) {
+  throw StateError('Expected int 1 for single field, got ${json['single']}');
+}
+final mappingJson = json['mapping'] as Map<String, dynamic>;
+if (mappingJson['1'] != 2 || mappingJson['3'] != '3') {
+  throw StateError('Unexpected mapping json: $mappingJson');
+}
+final decoded = SlotKeyAndValueHolder.fromJson(json);
+if (decoded.single != Slot.slot1 ||
+    decoded.mapping[Slot.slot1] != Slot.slot2 ||
+    decoded.mapping[Slot.slot3] != Slot.slot3 ||
+    decoded.nullableValues[Slot.slot1] != Slot.slot1 ||
+    decoded.nullableValues[Slot.slot3] != null) {
+  throw StateError('Round-trip mismatch');
+}
+final withUnknownValues = SlotKeyAndValueHolder.fromJson(<String, dynamic>{
+  'single': '3',
+  'mapping': <String, dynamic>{'1': 'unknown'},
+  'nullableValues': <String, dynamic>{'3': 'unknown'},
+});
+if (withUnknownValues.single != Slot.slot3 ||
+    withUnknownValues.mapping[Slot.slot1] != Slot.slot1 ||
+    withUnknownValues.nullableValues[Slot.slot3] != null) {
+  throw StateError('unknownEnumValue mismatch');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'issue1362_colliding_enum_map_key_rejected',
+        elementName: 'CollidingSlotMap',
+        declarations: r'''
+@JsonSerializable()
+class CollidingSlotMap {
+  final Map<CollidingSlot, String> inv;
+
+  CollidingSlotMap(this.inv);
+}
+''',
+        expectedError:
+            'Enum `CollidingSlot` cannot be used as a `Map` key because '
+            '`CollidingSlot.intOne` and `CollidingSlot.stringOne` both encode '
+            "to the JSON key '1'.",
+      ),
+      CodegenCase(
+        id: 'issue1362_colliding_enum_map_key_to_json_only_rejected',
+        elementName: 'CollidingSlotToJsonOnly',
+        declarations: r'''
+@JsonSerializable(createFactory: false)
+class CollidingSlotToJsonOnly {
+  final Map<CollidingSlot, String> inv;
+
+  CollidingSlotToJsonOnly(this.inv);
+}
+''',
+        expectedError:
+            'Enum `CollidingSlot` cannot be used as a `Map` key because '
+            '`CollidingSlot.intOne` and `CollidingSlot.stringOne` both encode '
+            "to the JSON key '1'.",
+      ),
+      CodegenCase(
+        id: 'issue1362_colliding_enum_allowed_as_field_and_with_converter',
+        elementName: 'CollidingSlotAllowed',
+        declarations: r'''
+@JsonSerializable()
+class CollidingSlotAllowed {
+  final CollidingSlot intField;
+  final CollidingSlot stringField;
+  @CollidingSlotKeyConverter()
+  final Map<CollidingSlot, String> convertedMap;
+
+  CollidingSlotAllowed({
+    required this.intField,
+    required this.stringField,
+    required this.convertedMap,
+  });
+
+  factory CollidingSlotAllowed.fromJson(Map<String, dynamic> json) =>
+      _$CollidingSlotAllowedFromJson(json);
+
+  Map<String, dynamic> toJson() => _$CollidingSlotAllowedToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = CollidingSlotAllowed(
+  intField: CollidingSlot.intOne,
+  stringField: CollidingSlot.stringOne,
+  convertedMap: {
+    CollidingSlot.intOne: 'int',
+    CollidingSlot.stringOne: 'str',
+  },
+);
+final json = jsonDecode(jsonEncode(inst.toJson())) as Map<String, dynamic>;
+if (json['intField'] != 1 || json['stringField'] != '1') {
+  throw StateError('Unexpected field values: $json');
+}
+final decoded = CollidingSlotAllowed.fromJson(json);
+if (decoded.intField != CollidingSlot.intOne ||
+    decoded.stringField != CollidingSlot.stringOne ||
+    decoded.convertedMap[CollidingSlot.intOne] != 'int' ||
+    decoded.convertedMap[CollidingSlot.stringOne] != 'str') {
+  throw StateError('Round-trip mismatch');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'issue1362_null_json_value_enum_map_key_rejected',
+        elementName: 'NullEnumMapKey',
+        declarations: r'''
+@JsonSerializable()
+class NullEnumMapKey {
+  final Map<FuzzNullValEnum, String> items;
+
+  NullEnumMapKey(this.items);
+}
+''',
+        expectedError:
+            'Enum `FuzzNullValEnum` cannot be used as a `Map` key because '
+            '`FuzzNullValEnum.nullEncoded` encodes to `null`.',
+      ),
+      CodegenCase(
+        id: 'issue1362_null_and_int_json_value_enum_map_key_rejected',
+        elementName: 'NullAndIntEnumMapKey',
+        declarations: r'''
+@JsonSerializable()
+class NullAndIntEnumMapKey {
+  final Map<EnumNullIntVal, String> items;
+
+  NullAndIntEnumMapKey(this.items);
+}
+''',
+        expectedError:
+            'Enum `EnumNullIntVal` cannot be used as a `Map` key because '
+            '`EnumNullIntVal.nil` encodes to `null`.',
       ),
       CodegenCase(
         id: 'neg_unknown_enum_on_int_field',
