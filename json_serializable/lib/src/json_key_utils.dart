@@ -219,7 +219,11 @@ KeyConfig _from(FieldElement element, ClassConfig classAnnotation) {
         if (_nullAsUnknownChecker.isExactlyType(annotationType) &&
             targetEnumType.isEnum) {
           return jsonKeyNullForUndefinedEnumValueFieldName;
-        } else if (!_interfaceTypesEqual(annotationType, targetEnumType)) {
+        } else if (!targetEnumType.isEnum ||
+            !element.library.typeSystem.isSubtypeOf(
+              annotationType,
+              targetEnumType.promoteNonNullable(),
+            )) {
           throwUnsupported(
             element,
             '`$fieldName` has type '
@@ -426,14 +430,6 @@ bool _includeIfNull(
     return false;
   }
   return keyIncludeIfNull ?? classIncludeIfNull;
-}
-
-bool _interfaceTypesEqual(DartType a, DartType b) {
-  if (a is InterfaceType && b is InterfaceType) {
-    // Handle nullability case. Pretty sure this is fine for enums.
-    return a.element == b.element;
-  }
-  return a == b;
 }
 
 const jsonKeyNullForUndefinedEnumValueFieldName =

@@ -18,6 +18,10 @@
 - Report an error when a `JsonKey.fromJson` or `JsonKey.toJson` function is not
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
+- Support generic `enum` types in `fromJson`, `toJson`, collections, `Map`
+  keys/values, `@JsonValue(null)`, and `JsonKey.unknownEnumValue`, validating
+  `unknownEnumValue` type arguments against the target enum type.
+  ([#1507](https://github.com/google/json_serializable.dart/issues/1507))
 
 ## 6.15.2
 

@@ -426,4 +426,326 @@ enum EnumValueFieldName { alpha, beta }
     expect(enumReport.passedCases, enumReport.totalCases);
     expect(enumReport.issues, isEmpty);
   });
+
+  test('generic enums (#1507)', () async {
+    const preamble = '''
+enum Slug<T> {
+  asd<String>(), asd2<String>(), lol<int>(), rofl<double>(), lmao<(int, int)>();
+  const Slug();
+}
+enum AllStringSlug<T> { first<String>(), second<String>(); const AllStringSlug(); }
+enum BoundedSlug<T extends num> { intVal<int>(), doubleVal<double>(); const BoundedSlug(); }
+enum IntKeySlug<T> { @JsonValue(1) one<String>(), @JsonValue(2) two<int>(); const IntKeySlug(); }
+enum NullSlug<T> { asd<String>(), lol<int>(), @JsonValue(null) noneStr<String>(); const NullSlug(); }
+enum NeverFallbackSlug<T> { none<Never>(), asd<String>(), lol<int>(); const NeverFallbackSlug(); }
+typedef StringSlug = Slug<String>;
+
+void expectThrows<E extends Object>(void Function() fn, String label) {
+  try {
+    fn();
+  } on E {
+    return;
+  }
+  throw StateError('Expected \$E for \$label');
+}
+''';
+
+    const cases = <CodegenCase>[
+      CodegenCase(
+        id: 'issue1507_generic_class_and_nullable',
+        elementName: 'GenericSlugBox',
+        declarations: r'''
+@JsonSerializable()
+class GenericSlugBox<T> {
+  const GenericSlugBox(this.slug, this.nullableSlug);
+  final Slug<T> slug;
+  final Slug<T>? nullableSlug;
+  factory GenericSlugBox.fromJson(Map<String, dynamic> json) =>
+      _$GenericSlugBoxFromJson<T>(json);
+  Map<String, dynamic> toJson() => _$GenericSlugBoxToJson<T>(this);
+}
+''',
+        runtimeCheck: r'''
+final strDecoded = GenericSlugBox<String>.fromJson(
+  jsonDecode(jsonEncode(GenericSlugBox<String>(Slug.asd, null).toJson()))
+      as Map<String, dynamic>,
+);
+if (strDecoded.slug != Slug.asd || strDecoded.nullableSlug != null) {
+  throw StateError('String box mismatch');
+}
+final recDecoded = GenericSlugBox<(int, int)>.fromJson(
+  jsonDecode(jsonEncode(GenericSlugBox<(int, int)>(Slug.lmao, Slug.lmao).toJson()))
+      as Map<String, dynamic>,
+);
+if (recDecoded.slug != Slug.lmao || recDecoded.nullableSlug != Slug.lmao) {
+  throw StateError('Record box mismatch');
+}
+expectThrows<TypeError>(
+  () => GenericSlugBox<String>.fromJson({'slug': 'lol', 'nullableSlug': null}),
+  'Slug<int> decoded as Slug<String>',
+);
+''',
+      ),
+      CodegenCase(
+        id: 'issue1507_concrete_wide_bounded_and_typedef',
+        elementName: 'ConcreteGenericEnums',
+        declarations: r'''
+@JsonSerializable()
+class ConcreteGenericEnums {
+  const ConcreteGenericEnums(
+    this.narrow, this.narrowNull, this.wideObj, this.wideObjNull, this.wideDyn,
+    this.allStr, this.allStrObj, this.boundedNum, this.boundedInt, this.aliased,
+  );
+  final Slug<String> narrow;
+  final Slug<String>? narrowNull;
+  final Slug<Object> wideObj;
+  final Slug<Object?> wideObjNull;
+  final Slug<dynamic> wideDyn;
+  final AllStringSlug<String> allStr;
+  final AllStringSlug<Object> allStrObj;
+  final BoundedSlug<num> boundedNum;
+  final BoundedSlug<int> boundedInt;
+  final StringSlug aliased;
+  factory ConcreteGenericEnums.fromJson(Map<String, dynamic> json) =>
+      _$ConcreteGenericEnumsFromJson(json);
+  Map<String, dynamic> toJson() => _$ConcreteGenericEnumsToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = ConcreteGenericEnums(
+  Slug.asd, Slug.asd2, Slug.lol, Slug.rofl, Slug.lmao,
+  AllStringSlug.first, AllStringSlug.second,
+  BoundedSlug.doubleVal, BoundedSlug.intVal, Slug.asd,
+);
+final d = ConcreteGenericEnums.fromJson(
+  jsonDecode(jsonEncode(inst.toJson())) as Map<String, dynamic>,
+);
+if (d.narrow != Slug.asd || d.narrowNull != Slug.asd2 ||
+    d.wideObj != Slug.lol || d.wideObjNull != Slug.rofl ||
+    d.wideDyn != Slug.lmao || d.allStr != AllStringSlug.first ||
+    d.allStrObj != AllStringSlug.second ||
+    d.boundedNum != BoundedSlug.doubleVal ||
+    d.boundedInt != BoundedSlug.intVal || d.aliased != Slug.asd) {
+  throw StateError('Concrete generic enum round-trip mismatch');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'issue1507_collections_and_maps',
+        elementName: 'GenericEnumCollections',
+        declarations: r'''
+@JsonSerializable()
+class GenericEnumCollections<T> {
+  const GenericEnumCollections(
+    this.list, this.nullableList, this.keyMap, this.valMap, this.intKeyMap,
+  );
+  final List<Slug<T>> list;
+  final List<Slug<T>?> nullableList;
+  final Map<Slug<T>, int> keyMap;
+  final Map<String, Slug<T>> valMap;
+  final Map<IntKeySlug<T>, String> intKeyMap;
+  factory GenericEnumCollections.fromJson(Map<String, dynamic> json) =>
+      _$GenericEnumCollectionsFromJson<T>(json);
+  Map<String, dynamic> toJson() => _$GenericEnumCollectionsToJson<T>(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = GenericEnumCollections<String>(
+  [Slug.asd, Slug.asd2], [Slug.asd, null],
+  {Slug.asd: 1}, {'k': Slug.asd2}, {IntKeySlug.one: 'v'},
+);
+final d = GenericEnumCollections<String>.fromJson(
+  jsonDecode(jsonEncode(inst.toJson())) as Map<String, dynamic>,
+);
+if (d.list.length != 2 || d.list[0] != Slug.asd || d.nullableList[1] != null ||
+    d.keyMap[Slug.asd] != 1 || d.valMap['k'] != Slug.asd2 ||
+    d.intKeyMap[IntKeySlug.one] != 'v') {
+  throw StateError('Collection round-trip mismatch');
+}
+expectThrows<TypeError>(
+  () => GenericEnumCollections<String>.fromJson({
+    'list': ['lol'], 'nullableList': <Object?>[],
+    'keyMap': <String, Object?>{}, 'valMap': <String, Object?>{},
+    'intKeyMap': <String, Object?>{},
+  }),
+  'wrong generic enum in list',
+);
+''',
+      ),
+      CodegenCase(
+        id: 'issue1507_unknown_default_and_checked',
+        elementName: 'GenericEnumUnknownAndDefault',
+        declarations: r'''
+@JsonSerializable(checked: true)
+class GenericEnumUnknownAndDefault<T> {
+  const GenericEnumUnknownAndDefault({
+    this.concreteWithDefault = Slug.asd,
+    required this.concreteUnknown,
+    this.genericUnknownNull,
+    required this.neverFallback,
+  });
+  final Slug<String> concreteWithDefault;
+  @JsonKey(unknownEnumValue: Slug.asd2)
+  final Slug<String> concreteUnknown;
+  @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+  final Slug<T>? genericUnknownNull;
+  @JsonKey(unknownEnumValue: NeverFallbackSlug.none)
+  final NeverFallbackSlug<T> neverFallback;
+  factory GenericEnumUnknownAndDefault.fromJson(Map<String, dynamic> json) =>
+      _$GenericEnumUnknownAndDefaultFromJson<T>(json);
+  Map<String, dynamic> toJson() =>
+      _$GenericEnumUnknownAndDefaultToJson<T>(this);
+}
+''',
+        runtimeCheck: r'''
+final d = GenericEnumUnknownAndDefault<String>.fromJson({
+  'concreteUnknown': 'missing',
+  'genericUnknownNull': 'missing',
+  'neverFallback': 'missing',
+});
+if (d.concreteWithDefault != Slug.asd || d.concreteUnknown != Slug.asd2 ||
+    d.genericUnknownNull != null || d.neverFallback != NeverFallbackSlug.none) {
+  throw StateError('Unknown/default mismatch');
+}
+for (final (key, badJson) in [
+  ('concreteWithDefault', {'concreteWithDefault': 'lol', 'concreteUnknown': 'asd', 'neverFallback': 'asd'}),
+  ('concreteUnknown', {'concreteUnknown': 'lol', 'neverFallback': 'asd'}),
+]) {
+  var ok = false;
+  try {
+    GenericEnumUnknownAndDefault<String>.fromJson(badJson);
+  } on CheckedFromJsonException catch (e) {
+    ok = e.key == key && e.innerError is TypeError;
+  }
+  if (!ok) throw StateError('Expected CheckedFromJsonException(TypeError) on $key');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'issue1507_json_value_null_generic_and_default',
+        elementName: 'GenericEnumJsonValueNull',
+        declarations: r'''
+@JsonSerializable()
+class GenericEnumJsonValueNull<T> {
+  const GenericEnumJsonValueNull({
+    required this.genericNull,
+    this.concreteWithDefault = NullSlug.asd,
+  });
+  final NullSlug<T> genericNull;
+  final NullSlug<String> concreteWithDefault;
+  factory GenericEnumJsonValueNull.fromJson(Map<String, dynamic> json) =>
+      _$GenericEnumJsonValueNullFromJson<T>(json);
+  Map<String, dynamic> toJson() => _$GenericEnumJsonValueNullToJson<T>(this);
+}
+''',
+        runtimeCheck: r'''
+final roundTripped = GenericEnumJsonValueNull<String>.fromJson(
+  jsonDecode(jsonEncode(const GenericEnumJsonValueNull<String>(
+    genericNull: NullSlug.noneStr,
+    concreteWithDefault: NullSlug.noneStr,
+  ).toJson())) as Map<String, dynamic>,
+);
+if (roundTripped.genericNull != NullSlug.noneStr ||
+    roundTripped.concreteWithDefault != NullSlug.noneStr) {
+  throw StateError('Expected NullSlug.noneStr for explicit null round-trip');
+}
+final missingDefault = GenericEnumJsonValueNull<String>.fromJson({'genericNull': 'asd'});
+if (missingDefault.concreteWithDefault != NullSlug.asd) {
+  throw StateError('Expected default NullSlug.asd when key omitted');
+}
+expectThrows<TypeError>(
+  () => GenericEnumJsonValueNull<int>.fromJson({'genericNull': null}),
+  'NullSlug<String> null value decoded as NullSlug<int>',
+);
+''',
+      ),
+      CodegenCase(
+        id: 'issue1507_neg_unknown_enum_wrong_type_arg',
+        elementName: 'BadGenericUnknownConcrete',
+        declarations: r'''
+@JsonSerializable()
+class BadGenericUnknownConcrete {
+  @JsonKey(unknownEnumValue: Slug.lol)
+  final Slug<String> slug;
+  BadGenericUnknownConcrete(this.slug);
+}
+''',
+        expectedError:
+            '`unknownEnumValue` has type `Slug<String>`, but the provided '
+            'unknownEnumValue is of type `Slug<int>`.',
+      ),
+      CodegenCase(
+        id: 'issue1507_neg_unknown_enum_concrete_for_type_param',
+        elementName: 'BadGenericUnknownTypeParam',
+        declarations: r'''
+@JsonSerializable()
+class BadGenericUnknownTypeParam<T> {
+  @JsonKey(unknownEnumValue: Slug.asd)
+  final Slug<T> slug;
+  BadGenericUnknownTypeParam(this.slug);
+}
+''',
+        expectedError:
+            '`unknownEnumValue` has type `Slug<T>`, but the provided '
+            'unknownEnumValue is of type `Slug<String>`.',
+      ),
+      CodegenCase(
+        id: 'issue1507_neg_unknown_enum_on_list_of_object',
+        elementName: 'BadUnknownOnObjectList',
+        declarations: r'''
+@JsonSerializable()
+class BadUnknownOnObjectList {
+  @JsonKey(unknownEnumValue: Slug.asd)
+  final List<Object> items;
+  BadUnknownOnObjectList(this.items);
+}
+''',
+        expectedError:
+            '`unknownEnumValue` has type `Object`, but the provided '
+            'unknownEnumValue is of type `Slug<String>`.',
+      ),
+    ];
+
+    final report = await verifyGeneratorBatch(
+      generator: JsonSerializableGenerator(),
+      imports: _sharedImports,
+      preamble: preamble,
+      cases: cases,
+    );
+
+    expect(report.passedCases, report.totalCases);
+    expect(report.issues, isEmpty);
+
+    const enumCases = <CodegenCase>[
+      CodegenCase(
+        id: 'issue1507_always_create_generic_enum',
+        elementName: 'AlwaysCreateGenericEnum',
+        declarations: r'''
+@JsonEnum(alwaysCreate: true)
+enum AlwaysCreateGenericEnum<T> { asd<String>(), lol<int>(); const AlwaysCreateGenericEnum(); }
+''',
+      ),
+      CodegenCase(
+        id: 'issue1507_always_create_generic_value_field',
+        elementName: 'AlwaysCreateGenericValueField',
+        declarations: r'''
+@JsonEnum(alwaysCreate: true, valueField: 'value')
+enum AlwaysCreateGenericValueField<T> {
+  str<String>('hello'), numVal<int>(42);
+  const AlwaysCreateGenericValueField(this.value);
+  final T value;
+}
+''',
+      ),
+    ];
+
+    final enumReport = await verifyGeneratorBatch(
+      generator: const JsonEnumGenerator(),
+      imports: _sharedImports,
+      cases: enumCases,
+    );
+
+    expect(enumReport.passedCases, enumReport.totalCases);
+    expect(enumReport.issues, isEmpty);
+  });
 }

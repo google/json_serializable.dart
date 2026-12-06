@@ -78,6 +78,24 @@ String? enumValueForNull(DartType targetType) {
   return null;
 }
 
+/// Returns `true` if the inferred key type of the generated enum map for
+/// [targetType] is not a subtype of the non-nullable form of [targetType],
+/// meaning deserialization requires a cast to [targetType].
+bool enumMapNeedsCast(DartType targetType) {
+  if (targetType is! InterfaceType || targetType.typeArguments.isEmpty) {
+    return false;
+  }
+  final enumFields = iterateEnumFields(targetType);
+  if (enumFields == null || enumFields.isEmpty) {
+    return false;
+  }
+  final typeSystem = targetType.element.library.typeSystem;
+  final mapKeyType = enumFields
+      .map((f) => f.type)
+      .reduce(typeSystem.leastUpperBound);
+  return !typeSystem.isSubtypeOf(mapKeyType, targetType.promoteNonNullable());
+}
+
 Map<FieldElement, Object?>? _enumMap(
   DartType targetType, {
   bool nullWithNoAnnotation = false,
