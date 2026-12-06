@@ -18,6 +18,10 @@
 - Report an error when a `JsonKey.fromJson` or `JsonKey.toJson` function is not
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
+- `createJsonSchema`: nullable types (including collection items and map values)
+  now allow `null` in the generated schema. Fields with
+  `@JsonKey(disallowNullValue: true)` still reject `null`.
+  ([#1626](https://github.com/google/json_serializable.dart/issues/1626))
 
 ## 6.15.2
 
