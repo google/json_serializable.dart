@@ -11,6 +11,9 @@ import 'package:source_gen_test/annotations.dart';
 
 import 'issue_1124_typedef_base.dart' show Issue1124Base;
 import 'issue_1124_typedef_base.dart' as issue1124_prefix;
+import 'issue_19_prefixed_types.dart'
+    as issue19_prefix
+    hide HiddenEnum, UnimportedAlias, UnimportedNested, UnimportedUnsupported;
 
 part 'checked_test_input.dart';
 part 'constants_copy.dart';
@@ -658,8 +661,9 @@ Issue1124RegressionTest _$Issue1124RegressionTestFromJson(
   identityValue: Issue1124Alias.fromJson(
     json['identityValue'] as Map<String, dynamic>,
   ),
-  nullableIdentityString: json['nullableIdentityString'] as StringAlias?,
-  privateString: json['privateString'] as String,
+  nullableIdentityString:
+      json['nullableIdentityString'] as IdentityAlias<StringAlias?>,
+  privateString: json['privateString'] as _PrivateStringAlias,
   aliasMap: Map<String, StringAlias>.from(json['aliasMap'] as Map),
 );
 
@@ -736,7 +740,8 @@ Issue1124PerFieldAndScopeTest<T> _$Issue1124PerFieldAndScopeTestFromJson<T>(
   ..inheritedInts = (json['inheritedInts'] as List<dynamic>?)
       ?.map((e) => (e as num).toInt())
       .toList()
-  ..inheritedString = json['inheritedString'] as String?
+  ..inheritedString =
+      json['inheritedString'] as issue1124_prefix.ImportedStringAlias?
   ..genericNullable = _$nullableGenericFromJson(
     json['genericNullable'],
     fromJsonT,
@@ -753,7 +758,7 @@ Issue1124PerFieldAndScopeTest<T> _$Issue1124PerFieldAndScopeTestFromJson<T>(
       (e as List<dynamic>).map((e) => (e as num).toInt()).toList(),
     ),
   )
-  ..prefixedStringMap = Map<String, String>.from(
+  ..prefixedStringMap = Map<String, issue1124_prefix.ImportedStringAlias>.from(
     json['prefixedStringMap'] as Map,
   )
   ..localAlias = json['localAlias'] as StringAlias?;
@@ -762,13 +767,13 @@ Issue1124PerFieldAndScopeTest<T> _$Issue1124PerFieldAndScopeTestFromJson<T>(
 abstract class _$Issue1124PerFieldAndScopeTestPerFieldToJson {
   // ignore: unused_element
   static Object? inheritedInts<T>(
-    List<int>? instance,
+    issue1124_prefix.Ints? instance,
     Object? Function(T value) toJsonT,
   ) => instance;
 
   // ignore: unused_element
   static Object? inheritedString<T>(
-    String? instance,
+    issue1124_prefix.ImportedStringAlias? instance,
     Object? Function(T value) toJsonT,
   ) => instance;
 
@@ -786,19 +791,19 @@ abstract class _$Issue1124PerFieldAndScopeTestPerFieldToJson {
 
   // ignore: unused_element
   static Object? prefixedInts<T>(
-    List<int>? instance,
+    issue1124_prefix.Ints? instance,
     Object? Function(T value) toJsonT,
   ) => instance;
 
   // ignore: unused_element
   static Object? prefixedIntsMap<T>(
-    Map<String, List<int>>? instance,
+    Map<String, issue1124_prefix.Ints>? instance,
     Object? Function(T value) toJsonT,
   ) => instance;
 
   // ignore: unused_element
   static Object? prefixedStringMap<T>(
-    Map<String, String> instance,
+    Map<String, issue1124_prefix.ImportedStringAlias> instance,
     Object? Function(T value) toJsonT,
   ) => instance;
 
@@ -844,6 +849,131 @@ class Issue1124PerFieldAndScopeTest<T> extends Issue1124Base {
   Map<String, issue1124_prefix.ImportedStringAlias> prefixedStringMap = {};
   StringAlias? localAlias;
 }
+
+@ShouldGenerate(r'''
+PrefixedImportsTest _$PrefixedImportsTestFromJson(Map<String, dynamic> json) =>
+    PrefixedImportsTest(
+      nested: issue19_prefix.PrefixedNested.fromJson(
+        json['nested'] as Map<String, dynamic>,
+      ),
+      kind:
+          $enumDecodeNullable(
+            _$PrefixedEnumEnumMap,
+            json['kind'],
+            unknownValue: issue19_prefix.PrefixedEnum.b,
+          ) ??
+          issue19_prefix.PrefixedEnum.a,
+      nullableKind:
+          $enumDecodeNullable(
+            _$PrefixedNullableEnumEnumMap,
+            json['nullableKind'],
+          ) ??
+          issue19_prefix.PrefixedNullableEnum.none,
+      aliasedKind:
+          $enumDecodeNullable(_$HiddenEnumEnumMap, json['aliasedKind']) ??
+          issue19_prefix.PrefixedEnumAlias.none,
+      identityKind: $enumDecode(_$PrefixedEnumEnumMap, json['identityKind']),
+      genericKind:
+          $enumDecodeNullable(
+            _$PrefixedGenericEnumEnumMap,
+            json['genericKind'],
+          ) ??
+          issue19_prefix.PrefixedGenericEnum.privateVal,
+      duration: const issue19_prefix.PrefixedDurationConverter().fromJson(
+        (json['duration'] as num).toInt(),
+      ),
+    )..hiddenAliasField = json['hiddenAliasField'] as String?;
+
+Map<String, dynamic> _$PrefixedImportsTestToJson(
+  PrefixedImportsTest instance,
+) => <String, dynamic>{
+  'hiddenAliasField': instance.hiddenAliasField,
+  'nested': instance.nested,
+  'kind': _$PrefixedEnumEnumMap[instance.kind]!,
+  'nullableKind': _$PrefixedNullableEnumEnumMap[instance.nullableKind],
+  'aliasedKind': _$HiddenEnumEnumMap[instance.aliasedKind],
+  'identityKind': _$PrefixedEnumEnumMap[instance.identityKind]!,
+  'genericKind': _$PrefixedGenericEnumEnumMap[instance.genericKind]!,
+  'duration': const issue19_prefix.PrefixedDurationConverter().toJson(
+    instance.duration,
+  ),
+};
+
+const _$PrefixedEnumEnumMap = {
+  issue19_prefix.PrefixedEnum.a: 'a',
+  issue19_prefix.PrefixedEnum.b: 'b',
+};
+
+const _$PrefixedNullableEnumEnumMap = {
+  issue19_prefix.PrefixedNullableEnum.none: null,
+  issue19_prefix.PrefixedNullableEnum.some: 'some',
+};
+
+const _$HiddenEnumEnumMap = {
+  issue19_prefix.PrefixedEnumAlias.none: null,
+  issue19_prefix.PrefixedEnumAlias.some: 'some',
+};
+
+const _$PrefixedGenericEnumEnumMap = {
+  issue19_prefix.PrefixedGenericEnum.intVal: 'intVal',
+  issue19_prefix.PrefixedGenericEnum.privateVal: 'privateVal',
+};
+''')
+@JsonSerializable()
+@issue19_prefix.PrefixedDurationConverter()
+class PrefixedImportsTest extends issue19_prefix.UnimportedAliasBase {
+  final issue19_prefix.PrefixedNested nested;
+  @JsonKey(
+    defaultValue: issue19_prefix.PrefixedEnum.a,
+    unknownEnumValue: issue19_prefix.PrefixedEnum.b,
+  )
+  final issue19_prefix.PrefixedEnum kind;
+  final issue19_prefix.PrefixedNullableEnum nullableKind;
+  final issue19_prefix.PrefixedEnumAlias aliasedKind;
+  final IdentityAlias<issue19_prefix.PrefixedEnum> identityKind;
+  @JsonKey(defaultValue: issue19_prefix.PrefixedGenericEnum.privateVal)
+  final issue19_prefix.PrefixedGenericEnum<Object> genericKind;
+  final Duration duration;
+
+  PrefixedImportsTest({
+    required this.nested,
+    required this.kind,
+    required this.nullableKind,
+    required this.aliasedKind,
+    required this.identityKind,
+    required this.genericKind,
+    required this.duration,
+  });
+}
+
+@ShouldThrow(
+  'Cannot refer to `UnimportedNested` from '
+  '`package:__test__/issue_19_prefixed_types.dart` in '
+  '`package:__test__/_json_serializable_test_input.dart`. '
+  'Add an import for `UnimportedNested`.',
+)
+@JsonSerializable()
+class UnresolvableInheritedTypeTest
+    extends issue19_prefix.UnimportedNestedBase {}
+
+@ShouldThrow(
+  'Cannot refer to `_PrivateNested` from '
+  '`package:__test__/issue_19_prefixed_types.dart` in '
+  '`package:__test__/_json_serializable_test_input.dart`. '
+  '`_PrivateNested` is private to its declaring library.',
+)
+@JsonSerializable()
+class UnresolvablePrivateInheritedTypeTest
+    extends issue19_prefix.PrivateNestedBase {}
+
+@ShouldThrow(
+  'Could not generate `fromJson` code for `hiddenUnsupportedList` because of '
+  'type `UnimportedUnsupported`.',
+  element: 'hiddenUnsupportedList',
+)
+@JsonSerializable()
+class UnresolvableDiagnosticTypeTest
+    extends issue19_prefix.UnimportedUnsupportedListBase {}
 
 @ShouldGenerate(r'''
 TearOffFromJsonClass _$TearOffFromJsonClassFromJson(

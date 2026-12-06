@@ -296,8 +296,11 @@ ConvertData? _convertData(
           hasDefaultValue) {
         // noop
       } else {
-        final returnTypeCode = typeToCode(returnType);
-        final elementTypeCode = typeToCode(element.type);
+        final returnTypeCode = typeToCode(returnType, allowUnresolvable: true);
+        final elementTypeCode = typeToCode(
+          element.type,
+          allowUnresolvable: true,
+        );
         throwUnsupported(
           element,
           'The `$paramName` function `${executableElement.name}` return type '
@@ -312,8 +315,8 @@ ConvertData? _convertData(
       // to the `fromJson` function.
       // TODO: consider adding error checking here if there is confusion.
     } else if (!typeSystem.isAssignableTo(element.type, argType)) {
-      final argTypeCode = typeToCode(argType);
-      final elementTypeCode = typeToCode(element.type);
+      final argTypeCode = typeToCode(argType, allowUnresolvable: true);
+      final elementTypeCode = typeToCode(element.type, allowUnresolvable: true);
       throwUnsupported(
         element,
         'The `$paramName` function `${executableElement.name}` argument type '

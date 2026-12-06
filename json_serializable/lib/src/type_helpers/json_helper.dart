@@ -143,11 +143,10 @@ class JsonHelper extends TypeHelper<TypeHelperContextWithConfig> {
       return null;
     }
 
-    // TODO: the type could be imported from a library with a prefix!
-    // https://github.com/google/json_serializable.dart/issues/19
     final lambda = LambdaResult(
       output,
-      '${typeToCode(targetType.promoteNonNullable())}.fromJson',
+      '${typeToCode(unwrapTypeParameterAlias(targetType).promoteNonNullable())}'
+      '.fromJson',
       additionalPositionalArguments: additionalArgs,
     );
 

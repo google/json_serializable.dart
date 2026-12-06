@@ -42,10 +42,11 @@ String? enumValueMapFromType(
 
   if (enumMap == null) return null;
 
+  final enumType = staticTargetTypeCode(targetType);
   final items = enumMap.entries
       .map(
         (e) =>
-            '  ${targetType.element!.name}.${e.key.name}: '
+            '  $enumType.${e.key.name}: '
             '${jsonLiteralAsDart(e.value)},',
       )
       .join();
@@ -72,7 +73,7 @@ String? enumValueForNull(DartType targetType) {
   if (enumMap == null) return null;
   for (final entry in enumMap.entries) {
     if (entry.value == null) {
-      return '${targetType.element!.name}.${entry.key.name}';
+      return '${staticTargetTypeCode(targetType)}.${entry.key.name}';
     }
   }
   return null;
@@ -137,7 +138,7 @@ Object? _generateEntry({
         throw InvalidGenerationSourceError(
           '`JsonEnum.valueField` was set to "$valueField", but '
           'that is not a valid, instance field on '
-          '`${typeToCode(targetType)}`.',
+          '`${typeToCode(targetType, allowUnresolvable: true)}`.',
           element: targetType.element,
         );
       }
@@ -164,7 +165,7 @@ Object? _generateEntry({
     if (valueReader.validValueType) {
       return valueReader.literalValue;
     } else {
-      final targetTypeCode = typeToCode(targetType);
+      final targetTypeCode = typeToCode(targetType, allowUnresolvable: true);
       throw InvalidGenerationSourceError(
         'The `JsonValue` annotation on `$targetTypeCode.${field.name}` does '
         'not have a value of type String, int, or null.',
