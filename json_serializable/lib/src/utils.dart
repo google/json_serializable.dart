@@ -276,6 +276,37 @@ String typeToCode(
   );
 }
 
+/// Unwraps any leading type alias whose target is a type parameter.
+///
+/// Dart forbids constructor invocation and static member access on such aliases
+/// (`instantiate_type_alias_expands_to_type_parameter`).
+DartType unwrapTypeParameterAlias(DartType type) {
+  var current = type;
+  while (true) {
+    final alias = current.alias;
+    if (alias == null) return current;
+    if (alias.element.aliasedType case final TypeParameterType aliasedParam) {
+      final index = alias.element.typeParameters.indexOf(aliasedParam.element);
+      if (index >= 0) {
+        current = alias.typeArguments[index];
+        continue;
+      }
+    }
+    return current;
+  }
+}
+
+/// Returns Dart source for referencing static members (such as enum constants)
+/// on [type], preserving any import prefix or non-identity alias.
+///
+/// Unwraps type-parameter aliases and omits type arguments, both of which Dart
+/// forbids on static member access (`class_instantiation_access_to_member`).
+String staticTargetTypeCode(DartType type) {
+  final code = typeToCode(unwrapTypeParameterAlias(type).promoteNonNullable());
+  final genericStart = code.indexOf('<');
+  return genericStart == -1 ? code : code.substring(0, genericStart);
+}
+
 /// Converts [obj] to a Dart code String, properly evaluating [Expression]s
 /// with [DartEmitter] when present.
 String toCodeString(Object? obj) {

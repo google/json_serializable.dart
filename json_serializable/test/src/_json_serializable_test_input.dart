@@ -13,7 +13,7 @@ import 'issue_1124_typedef_base.dart' show Issue1124Base;
 import 'issue_1124_typedef_base.dart' as issue1124_prefix;
 import 'issue_19_prefixed_types.dart'
     as issue19_prefix
-    hide UnimportedAlias, UnimportedNested;
+    hide HiddenEnum, UnimportedAlias, UnimportedNested;
 
 part 'checked_test_input.dart';
 part 'constants_copy.dart';
@@ -869,6 +869,16 @@ PrefixedImportsTest _$PrefixedImportsTestFromJson(Map<String, dynamic> json) =>
             json['nullableKind'],
           ) ??
           issue19_prefix.PrefixedNullableEnum.none,
+      aliasedKind:
+          $enumDecodeNullable(_$HiddenEnumEnumMap, json['aliasedKind']) ??
+          issue19_prefix.PrefixedEnumAlias.none,
+      identityKind: $enumDecode(_$PrefixedEnumEnumMap, json['identityKind']),
+      genericKind:
+          $enumDecodeNullable(
+            _$PrefixedGenericEnumEnumMap,
+            json['genericKind'],
+          ) ??
+          issue19_prefix.PrefixedGenericEnum.intVal,
       duration: const issue19_prefix.PrefixedDurationConverter().fromJson(
         (json['duration'] as num).toInt(),
       ),
@@ -881,6 +891,9 @@ Map<String, dynamic> _$PrefixedImportsTestToJson(
   'nested': instance.nested,
   'kind': _$PrefixedEnumEnumMap[instance.kind]!,
   'nullableKind': _$PrefixedNullableEnumEnumMap[instance.nullableKind],
+  'aliasedKind': _$HiddenEnumEnumMap[instance.aliasedKind],
+  'identityKind': _$PrefixedEnumEnumMap[instance.identityKind]!,
+  'genericKind': _$PrefixedGenericEnumEnumMap[instance.genericKind]!,
   'duration': const issue19_prefix.PrefixedDurationConverter().toJson(
     instance.duration,
   ),
@@ -895,6 +908,16 @@ const _$PrefixedNullableEnumEnumMap = {
   issue19_prefix.PrefixedNullableEnum.none: null,
   issue19_prefix.PrefixedNullableEnum.some: 'some',
 };
+
+const _$HiddenEnumEnumMap = {
+  issue19_prefix.PrefixedEnumAlias.none: null,
+  issue19_prefix.PrefixedEnumAlias.some: 'some',
+};
+
+const _$PrefixedGenericEnumEnumMap = {
+  issue19_prefix.PrefixedGenericEnum.intVal: 'intVal',
+  issue19_prefix.PrefixedGenericEnum.strVal: 'strVal',
+};
 ''')
 @JsonSerializable()
 @issue19_prefix.PrefixedDurationConverter()
@@ -906,12 +929,19 @@ class PrefixedImportsTest extends issue19_prefix.UnimportedAliasBase {
   )
   final issue19_prefix.PrefixedEnum kind;
   final issue19_prefix.PrefixedNullableEnum nullableKind;
+  final issue19_prefix.PrefixedEnumAlias aliasedKind;
+  final IdentityAlias<issue19_prefix.PrefixedEnum> identityKind;
+  @JsonKey(defaultValue: issue19_prefix.PrefixedGenericEnum.intVal)
+  final issue19_prefix.PrefixedGenericEnum<int> genericKind;
   final Duration duration;
 
   PrefixedImportsTest({
     required this.nested,
     required this.kind,
     required this.nullableKind,
+    required this.aliasedKind,
+    required this.identityKind,
+    required this.genericKind,
     required this.duration,
   });
 }

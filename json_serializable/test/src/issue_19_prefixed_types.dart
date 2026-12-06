@@ -20,6 +20,16 @@ enum PrefixedNullableEnum {
   some,
 }
 
+enum HiddenEnum {
+  @JsonValue(null)
+  none,
+  some,
+}
+
+typedef PrefixedEnumAlias = HiddenEnum;
+
+enum PrefixedGenericEnum<T> { intVal<int>(), strVal<String>() }
+
 class PrefixedDurationConverter implements JsonConverter<Duration, int> {
   const PrefixedDurationConverter();
 

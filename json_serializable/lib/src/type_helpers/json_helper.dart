@@ -145,34 +145,13 @@ class JsonHelper extends TypeHelper<TypeHelperContextWithConfig> {
 
     final lambda = LambdaResult(
       output,
-      '${typeToCode(_constructorTargetType(targetType))}.fromJson',
+      '${typeToCode(unwrapTypeParameterAlias(targetType).promoteNonNullable())}'
+      '.fromJson',
       additionalPositionalArguments: additionalArgs,
     );
 
     return DefaultContainer(expression, lambda);
   }
-}
-
-/// Returns the non-nullable type to invoke `.fromJson` on.
-///
-/// Dart forbids constructor invocation on a type alias whose target is a type
-/// parameter (`instantiate_type_alias_expands_to_type_parameter`), so unwrap
-/// any such alias before formatting.
-DartType _constructorTargetType(InterfaceType type) {
-  DartType current = type;
-  while (true) {
-    final alias = current.alias;
-    if (alias == null) break;
-    if (alias.element.aliasedType case final TypeParameterType aliasedParam) {
-      final index = alias.element.typeParameters.indexOf(aliasedParam.element);
-      if (index >= 0) {
-        current = alias.typeArguments[index];
-        continue;
-      }
-    }
-    break;
-  }
-  return current.promoteNonNullable();
 }
 
 List<Expression> _helperParams(

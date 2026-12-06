@@ -19,9 +19,9 @@
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
 - Qualify types imported with a prefix (nested classes, enums, converters, and
-  type aliases) using `typeToSource` from `package:source_helper`, and report a
-  clear generation error when an emitted type is not imported in the annotated
-  library. ([#19](https://github.com/google/json_serializable.dart/issues/19))
+  type aliases) in generated code, and report a generation error when an emitted
+  type is not imported in the annotated library.
+  ([#19](https://github.com/google/json_serializable.dart/issues/19))
 
 ## 6.15.2
 

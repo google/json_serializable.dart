@@ -42,7 +42,7 @@ String? enumValueMapFromType(
 
   if (enumMap == null) return null;
 
-  final enumType = typeToCode((targetType.element as EnumElement).thisType);
+  final enumType = staticTargetTypeCode(targetType);
   final items = enumMap.entries
       .map(
         (e) =>
@@ -73,8 +73,7 @@ String? enumValueForNull(DartType targetType) {
   if (enumMap == null) return null;
   for (final entry in enumMap.entries) {
     if (entry.value == null) {
-      return '${typeToCode((targetType.element as EnumElement).thisType)}.'
-          '${entry.key.name}';
+      return '${staticTargetTypeCode(targetType)}.${entry.key.name}';
     }
   }
   return null;

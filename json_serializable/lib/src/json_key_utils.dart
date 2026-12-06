@@ -248,10 +248,7 @@ KeyConfig _from(FieldElement element, ClassConfig classAnnotation) {
         (n) => n,
       );
 
-      final enumType = typeToCode(
-        (annotationType.element as EnumElement).thisType,
-      );
-      return '$enumType.$enumValueName';
+      return '${staticTargetTypeCode(annotationType)}.$enumValueName';
     } else {
       final defaultValueLiteral = literalForObject(fieldName, objectValue, []);
       if (defaultValueLiteral == null) {
