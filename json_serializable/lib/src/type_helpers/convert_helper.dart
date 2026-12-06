@@ -4,7 +4,6 @@
 
 import 'package:analyzer/dart/element/type.dart';
 import 'package:code_builder/code_builder.dart' hide RecordType;
-import 'package:source_helper/source_helper.dart';
 
 import '../lambda_result.dart';
 import '../type_helper.dart';
@@ -42,7 +41,10 @@ class ConvertHelper extends TypeHelper<TypeHelperContextWithConvert> {
 
     assert(
       toJsonData.paramType is TypeParameterType ||
-          targetType.isAssignableTo(toJsonData.paramType),
+          context.classElement.library.typeSystem.isAssignableTo(
+            targetType,
+            toJsonData.paramType,
+          ),
     );
     return LambdaResult(expression, toJsonData.name);
   }

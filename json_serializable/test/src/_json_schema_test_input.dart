@@ -367,3 +367,64 @@ class JsonSchemaEnumTest {
     this.priorityWithDefault,
   );
 }
+
+@ShouldGenerate(r'''
+const _$JsonSchemaAccessorDocsTestJsonSchema = {
+  r'$schema': 'https://json-schema.org/draft/2020-12/schema',
+  'type': 'object',
+  'properties': {
+    'viaAccessors': {
+      'type': 'string',
+      'description': 'Declared with a getter and setter',
+    },
+    'viaSetterDoc': {
+      'type': 'string',
+      'description': 'Documented only on the setter',
+    },
+    'bullets': {
+      'type': 'string',
+      'description': 'Options:\n\n* first\n* second',
+    },
+    'block': {'type': 'string', 'description': 'Block comment\n* item'},
+    'inlineBlock': {'type': 'string', 'description': '*Important* field'},
+  },
+  'required': ['viaAccessors', 'viaSetterDoc'],
+};
+''')
+@JsonSerializable(
+  createJsonSchema: true,
+  createFactory: false,
+  createToJson: false,
+)
+class JsonSchemaAccessorDocsTest {
+  String _viaAccessors = '';
+
+  /// Declared with a getter and setter
+  String get viaAccessors => _viaAccessors;
+
+  set viaAccessors(String value) => _viaAccessors = value.trim();
+
+  String _viaSetterDoc = '';
+
+  String get viaSetterDoc => _viaSetterDoc;
+
+  /// Documented only on the setter
+  set viaSetterDoc(String value) => _viaSetterDoc = value.trim();
+
+  /// Options:
+  ///
+  /// * first
+  /// * second
+  String bullets = '';
+
+  // ignore: slash_for_doc_comments
+  /**
+   * Block comment
+   * * item
+   */
+  String block = '';
+
+  // ignore: slash_for_doc_comments
+  /** *Important* field */
+  String inlineBlock = '';
+}
