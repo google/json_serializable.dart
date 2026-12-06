@@ -18,6 +18,10 @@
 - Report an error when a `JsonKey.fromJson` or `JsonKey.toJson` function is not
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
+- Support generic `JsonKey.fromJson` and `JsonKey.toJson` functions on
+  parameterized field types (such as `A<T>` or `A<int>`), with type parameter
+  bound validation.
+  ([#1508](https://github.com/google/json_serializable.dart/issues/1508))
 
 ## 6.15.2
 

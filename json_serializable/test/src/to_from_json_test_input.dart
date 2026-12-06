@@ -331,3 +331,77 @@ class _BetterPrivateNames {
 
   _BetterPrivateNames({required this.name});
 }
+
+class GenericBox<T> {
+  const GenericBox();
+}
+
+GenericBox<T> _genericNumBoxFromJson<T extends num>(String input) =>
+    GenericBox<T>();
+String _genericNumBoxToJson<T extends num>(GenericBox<T> input) => '$input';
+String _genericBoxToJson<T>(GenericBox<T> input) => '$input';
+Map<T, T> _sameTypeMapFromJson<T>(Map<Object?, Object?> input) => <T, T>{};
+
+@ShouldThrow(
+  'Error with `@JsonKey` on the `field` field. The `fromJson` function '
+  '`_genericNumBoxFromJson` return type `GenericBox<T>` is not compatible '
+  'with field type `GenericBox<String>` (type argument `String` does not '
+  'satisfy bound `num` of type parameter `T`).',
+  element: 'field',
+)
+@JsonSerializable(createToJson: false)
+class BadGenericFromFuncBound {
+  @JsonKey(fromJson: _genericNumBoxFromJson)
+  late GenericBox<String> field;
+}
+
+@ShouldThrow(
+  'Error with `@JsonKey` on the `field` field. The `toJson` function '
+  '`_genericNumBoxToJson` argument type `GenericBox<T>` is not compatible '
+  'with field type `GenericBox<String>` (type argument `String` does not '
+  'satisfy bound `num` of type parameter `T`).',
+  element: 'field',
+)
+@JsonSerializable(createFactory: false)
+class BadGenericToFuncBound {
+  @JsonKey(toJson: _genericNumBoxToJson)
+  late GenericBox<String> field;
+}
+
+@ShouldThrow(
+  'Error with `@JsonKey` on the `field` field. The `fromJson` function '
+  '`_genericNumBoxFromJson` return type `GenericBox<T>` is not compatible '
+  'with field type `GenericBox<T>` (type argument `T` does not satisfy bound '
+  '`num` of type parameter `T`).',
+  element: 'field',
+)
+@JsonSerializable(createToJson: false)
+class BadGenericFromFuncUnboundedTypeParam<T> {
+  @JsonKey(fromJson: _genericNumBoxFromJson)
+  late GenericBox<T> field;
+}
+
+@ShouldThrow(
+  'Error with `@JsonKey` on the `field` field. The `toJson` function '
+  '`_genericBoxToJson` argument type `GenericBox<int>` is not compatible '
+  'with field type `GenericBox<int>?`.',
+  element: 'field',
+)
+@JsonSerializable(createFactory: false)
+class BadGenericToFuncNullableField {
+  @JsonKey(toJson: _genericBoxToJson)
+  GenericBox<int>? field;
+}
+
+@ShouldThrow(
+  'Error with `@JsonKey` on the `field` field. The `fromJson` function '
+  '`_sameTypeMapFromJson` return type `Map<T, T>` is not compatible with field '
+  'type `Map<int, String>` (could not infer a valid type argument for type '
+  'parameter `T`).',
+  element: 'field',
+)
+@JsonSerializable(createToJson: false)
+class BadGenericFromFuncConflictingConstraints {
+  @JsonKey(fromJson: _sameTypeMapFromJson)
+  late Map<int, String> field;
+}

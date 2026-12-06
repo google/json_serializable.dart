@@ -437,7 +437,8 @@ Expression? defaultDecodeLogic(
     return targetTypeNullable
         ? expression.asA(numType).nullSafeProperty('toInt').call([])
         : expression.asA(numType).property('toInt').call([]);
-  } else if (simpleJsonTypeChecker.isAssignableFromType(targetType)) {
+  } else if (targetType is InterfaceType &&
+      simpleJsonTypeChecker.isAssignableFromType(targetType)) {
     final typeCode = typeToCode(targetType, forceNullable: defaultProvided);
     final targetTypeNullable = defaultProvided || targetType.isNullableType;
     final numType = targetTypeNullable ? refer('num?') : refer('num');

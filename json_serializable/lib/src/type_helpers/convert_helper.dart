@@ -40,11 +40,10 @@ class ConvertHelper extends TypeHelper<TypeHelperContextWithConvert> {
     }
 
     assert(
-      toJsonData.paramType is TypeParameterType ||
-          context.classElement.library.typeSystem.isAssignableTo(
-            targetType,
-            toJsonData.paramType,
-          ),
+      context.classElement.library.typeSystem.isAssignableTo(
+        targetType,
+        toJsonData.paramType,
+      ),
     );
     return LambdaResult(expression, toJsonData.name);
   }

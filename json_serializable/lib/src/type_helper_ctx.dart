@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:code_builder/code_builder.dart'
     hide Enum, FunctionType, RecordType;
@@ -247,81 +248,299 @@ ConvertData? _convertData(
   }
 
   final functionType = objectValue.objectValue.type as FunctionType;
-  var returnType = functionType.returnType;
-  var argType = functionType.formalParameters.first.type;
-
-  if (functionType.typeParameters.isNotEmpty) {
-    if (isFrom) {
-      if (argType is TypeParameterType &&
-          functionType.typeParameters.contains(argType.element)) {
-        if (returnType is TypeParameterType &&
-            returnType.element == argType.element) {
-          argType = element.type;
-          returnType = element.type;
-        } else {
-          argType = argType.bound;
-        }
-      }
-    } else {
-      if (argType is TypeParameterType &&
-          functionType.typeParameters.contains(argType.element)) {
-        if (returnType is TypeParameterType &&
-            returnType.element == argType.element) {
-          returnType = element.type;
-        }
-        argType = element.type;
-      }
-    }
-  }
-
   // `DartType.isAssignableTo` from `source_helper` only checks an
   // `InterfaceType` receiver, so a record, function or type parameter type
   // would pass unchecked.
   final typeSystem = element.library.typeSystem;
+  var returnType = functionType.returnType;
+  var argType = functionType.formalParameters.first.type;
+  String? instantiationError;
 
+  if (functionType.typeParameters.isNotEmpty) {
+    final (instantiated, error) = _instantiateGenericFunction(
+      functionType,
+      element.type,
+      element.library,
+      isFrom: isFrom,
+    );
+    if (instantiated != null) {
+      returnType = instantiated.returnType;
+      argType = instantiated.formalParameters.first.type;
+    } else {
+      instantiationError = error;
+    }
+  }
+
+  final detail = instantiationError == null ? '' : ' ($instantiationError)';
   if (isFrom) {
     final hasDefaultValue =
         !_fallbackRead(obj, ctorObj, 'defaultValue').isNull ||
         ctorParam?.defaultValueCode != null;
-
-    if (returnType is TypeParameterType) {
-      // We keep things simple in this case. We rely on inferred type arguments
-      // to the `fromJson` function.
-      // TODO: consider adding error checking here if there is confusion.
-    } else if (!typeSystem.isAssignableTo(returnType, element.type)) {
-      if (typeSystem.isAssignableTo(
-            returnType.promoteNonNullable(),
-            element.type,
-          ) &&
-          hasDefaultValue) {
-        // noop
-      } else {
-        final returnTypeCode = typeToCode(returnType);
-        final elementTypeCode = typeToCode(element.type);
-        throwUnsupported(
-          element,
-          'The `$paramName` function `${executableElement.name}` return type '
-          '`$returnTypeCode` is not compatible with field type '
-          '`$elementTypeCode`.',
-        );
-      }
-    }
-  } else {
-    if (argType is TypeParameterType) {
-      // We keep things simple in this case. We rely on inferred type arguments
-      // to the `fromJson` function.
-      // TODO: consider adding error checking here if there is confusion.
-    } else if (!typeSystem.isAssignableTo(element.type, argType)) {
-      final argTypeCode = typeToCode(argType);
-      final elementTypeCode = typeToCode(element.type);
+    if (instantiationError != null ||
+        (!typeSystem.isAssignableTo(returnType, element.type) &&
+            !(hasDefaultValue &&
+                typeSystem.isAssignableTo(
+                  returnType.promoteNonNullable(),
+                  element.type,
+                )))) {
       throwUnsupported(
         element,
-        'The `$paramName` function `${executableElement.name}` argument type '
-        '`$argTypeCode` is not compatible with field type'
-        ' `$elementTypeCode`.',
+        'The `$paramName` function `${executableElement.name}` return type '
+        '`${typeToCode(returnType)}` is not compatible with field type '
+        '`${typeToCode(element.type)}`$detail.',
+      );
+    }
+  } else if (instantiationError != null ||
+      !typeSystem.isAssignableTo(element.type, argType)) {
+    throwUnsupported(
+      element,
+      'The `$paramName` function `${executableElement.name}` argument type '
+      '`${typeToCode(argType)}` is not compatible with field type '
+      '`${typeToCode(element.type)}`$detail.',
+    );
+  }
+
+  return ConvertData(executableElement.qualifiedName, argType, returnType);
+}
+
+(FunctionType?, String?) _instantiateGenericFunction(
+  FunctionType functionType,
+  DartType fieldType,
+  LibraryElement library, {
+  required bool isFrom,
+}) {
+  final typeSystem = library.typeSystem;
+  final typeProvider = library.typeProvider;
+  final fnParams = functionType.typeParameters;
+  final fnParamSet = fnParams.toSet();
+  final lowerBounds = <TypeParameterElement, List<DartType>>{};
+  final upperBounds = <TypeParameterElement, List<DartType>>{};
+
+  bool hasFnParam(DartType t) => switch (t) {
+    final TypeParameterType tp => fnParamSet.contains(tp.element),
+    final InterfaceType i => i.typeArguments.any(hasFnParam),
+    final RecordType r =>
+      r.positionalFields.any((f) => hasFnParam(f.type)) ||
+          r.namedFields.any((f) => hasFnParam(f.type)),
+    final FunctionType f =>
+      hasFnParam(f.returnType) ||
+          f.formalParameters.any((p) => hasFnParam(p.type)) ||
+          f.typeParameters.any(
+            (tp) => tp.bound != null && hasFnParam(tp.bound!),
+          ),
+    _ => false,
+  };
+
+  DartType substitute(
+    DartType t,
+    Map<TypeParameterElement, DartType> subs,
+  ) => switch (t) {
+    final TypeParameterType tp => switch (subs[tp.element]) {
+      final rep? =>
+        tp.nullabilitySuffix == NullabilitySuffix.question
+            ? typeSystem.leastUpperBound(rep, typeProvider.nullType)
+            : rep,
+      null => tp,
+    },
+    final InterfaceType i when i.typeArguments.isNotEmpty =>
+      i.element.instantiate(
+        typeArguments: [for (final a in i.typeArguments) substitute(a, subs)],
+        nullabilitySuffix: i.nullabilitySuffix,
+      ),
+    final RecordType r => RecordType(
+      positional: [
+        for (final f in r.positionalFields) substitute(f.type, subs),
+      ],
+      named: {for (final f in r.namedFields) f.name: substitute(f.type, subs)},
+      nullabilitySuffix: r.nullabilitySuffix,
+    ),
+    _ => t,
+  };
+
+  InterfaceType? asOf(DartType t, InterfaceElement e) =>
+      t is InterfaceType && t.element == e
+      ? t
+      : t.promoteNonNullable().asInstanceOf(e);
+
+  void collect(DartType p, DartType a, {required bool sub}) {
+    if (p is TypeParameterType && fnParamSet.contains(p.element)) {
+      final matched = p.nullabilitySuffix == NullabilitySuffix.question
+          ? a.promoteNonNullable()
+          : a;
+      ((sub ? upperBounds : lowerBounds)[p.element] ??= []).add(matched);
+      return;
+    }
+    final (futureOr, other) = sub ? (a, p) : (p, a);
+    if (futureOr.isDartAsyncFutureOr && !other.isDartAsyncFutureOr) {
+      final arg = (futureOr as InterfaceType).typeArguments.single;
+      final inner = other.isDartAsyncFuture && !arg.isDartAsyncFuture
+          ? (other as InterfaceType).typeArguments.single
+          : other;
+      collect(sub ? inner : arg, sub ? arg : inner, sub: sub);
+      return;
+    }
+    if (p is InterfaceType) {
+      final lhs = sub ? (a is InterfaceType ? asOf(p, a.element) : null) : p;
+      final rhs = sub ? (a is InterfaceType ? a : null) : asOf(a, p.element);
+      if (lhs != null && rhs != null) {
+        for (var i = 0; i < lhs.typeArguments.length; i++) {
+          collect(lhs.typeArguments[i], rhs.typeArguments[i], sub: sub);
+        }
+      }
+      return;
+    }
+    if (!sub &&
+        a is TypeParameterType &&
+        (p is RecordType || p is FunctionType)) {
+      collect(p, a.bound, sub: false);
+      return;
+    }
+    if (p is RecordType &&
+        a is RecordType &&
+        p.positionalFields.length == a.positionalFields.length &&
+        p.namedFields.length == a.namedFields.length) {
+      for (var i = 0; i < p.positionalFields.length; i++) {
+        collect(
+          p.positionalFields[i].type,
+          a.positionalFields[i].type,
+          sub: sub,
+        );
+      }
+      final aNamed = {for (final f in a.namedFields) f.name: f.type};
+      for (final f in p.namedFields) {
+        if (aNamed[f.name] case final t?) {
+          collect(f.type, t, sub: sub);
+        }
+      }
+      return;
+    }
+    // Only recurse into non-generic FunctionTypes so inner binders can't leak.
+    if (p is FunctionType &&
+        a is FunctionType &&
+        p.typeParameters.isEmpty &&
+        a.typeParameters.isEmpty) {
+      collect(p.returnType, a.returnType, sub: sub);
+      final pPos = p.formalParameters.where((e) => e.isPositional).toList();
+      final aPos = a.formalParameters.where((e) => e.isPositional).toList();
+      for (var i = 0; i < pPos.length && i < aPos.length; i++) {
+        collect(pPos[i].type, aPos[i].type, sub: !sub);
+      }
+      for (final e in p.namedParameterTypes.entries) {
+        if (a.namedParameterTypes[e.key] case final t?) {
+          collect(e.value, t, sub: !sub);
+        }
+      }
+    }
+  }
+
+  collect(
+    isFrom ? functionType.returnType : functionType.formalParameters.first.type,
+    fieldType,
+    sub: isFrom,
+  );
+
+  bool isStrictNever(DartType t) =>
+      t is NeverType && t.nullabilitySuffix == NullabilitySuffix.none;
+
+  (FunctionType?, String?) uninferable(TypeParameterElement p) => (
+    null,
+    'could not infer a valid type argument for type parameter `${p.name}`',
+  );
+
+  final resolved = <TypeParameterElement, DartType>{};
+  final unconstrained = <TypeParameterElement>[];
+  for (final param in fnParams) {
+    final lowers = lowerBounds[param] ?? const [];
+    final uppers = upperBounds[param] ?? const [];
+    final DartType? candidate;
+    if (lowers.isNotEmpty) {
+      candidate = lowers.reduce(typeSystem.leastUpperBound);
+      if (uppers.isNotEmpty &&
+          !uppers.every((u) => typeSystem.isSubtypeOf(candidate!, u))) {
+        return uninferable(param);
+      }
+    } else if (uppers.isNotEmpty) {
+      candidate = uppers.reduce(typeSystem.greatestLowerBound);
+      if (isStrictNever(candidate) && !uppers.any(isStrictNever)) {
+        return uninferable(param);
+      }
+    } else {
+      candidate = null;
+    }
+    if (candidate == null ||
+        (candidate is DynamicType && param.bound != null)) {
+      unconstrained.add(param);
+    } else {
+      resolved[param] = candidate;
+    }
+  }
+
+  // Alternate resolving unconstrained bounds and narrowing purely upper-bounded
+  // arguments (e.g. `Object` or `int?` against `T extends num`) until fixpoint.
+  for (var pass = 0; pass <= fnParams.length; pass++) {
+    unconstrained.forEach(resolved.remove);
+    for (var i = 0; i < unconstrained.length; i++) {
+      for (final p in unconstrained) {
+        if (resolved.containsKey(p)) continue;
+        final next = p.bound == null
+            ? typeProvider.dynamicType
+            : substitute(p.bound!, resolved);
+        if (!hasFnParam(next)) resolved[p] = next;
+      }
+    }
+    for (final p in unconstrained) {
+      if (!resolved.containsKey(p)) return uninferable(p);
+    }
+
+    var changed = false;
+    for (final param in fnParams) {
+      final rawBound = param.bound;
+      final uppers = upperBounds[param] ?? const [];
+      if (rawBound == null ||
+          (lowerBounds[param]?.isNotEmpty ?? false) ||
+          uppers.isEmpty) {
+        continue;
+      }
+      final bound = substitute(rawBound, resolved);
+      if (hasFnParam(bound)) continue;
+      final current = resolved[param]!;
+      if (typeSystem.isSubtypeOf(current, bound)) continue;
+
+      bool fits(DartType c) {
+        final nextBound = substitute(rawBound, {...resolved, param: c});
+        return !hasFnParam(nextBound) &&
+            typeSystem.isSubtypeOf(c, nextBound) &&
+            uppers.every((u) => typeSystem.isSubtypeOf(c, u));
+      }
+
+      if (current.isNullableType && fits(current.promoteNonNullable())) {
+        resolved[param] = current.promoteNonNullable();
+        changed = true;
+      } else if (typeSystem.isSubtypeOf(bound, current) && fits(bound)) {
+        resolved[param] = bound;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  for (final param in fnParams) {
+    final rawBound = param.bound;
+    if (rawBound == null) continue;
+    final bound = substitute(rawBound, resolved);
+    final arg = resolved[param]!;
+    if (hasFnParam(arg) || hasFnParam(bound)) return uninferable(param);
+    if (!typeSystem.isSubtypeOf(arg, bound)) {
+      return (
+        null,
+        'type argument `${typeToCode(arg)}` does not satisfy bound '
+            '`${typeToCode(bound)}` of type parameter `${param.name}`',
       );
     }
   }
 
-  return ConvertData(executableElement.qualifiedName, argType, returnType);
+  return (
+    functionType.instantiate([for (final p in fnParams) resolved[p]!]),
+    null,
+  );
 }
