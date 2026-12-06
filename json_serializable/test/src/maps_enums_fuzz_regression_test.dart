@@ -68,6 +68,46 @@ class EpochIntConverter implements JsonConverter<DateTime, int> {
   @override
   int toJson(DateTime object) => object.millisecondsSinceEpoch;
 }
+
+class BoolAsIntConverter implements JsonConverter<bool, int> {
+  const BoolAsIntConverter();
+
+  @override
+  bool fromJson(int json) => json == 1;
+
+  @override
+  int toJson(bool object) => object ? 1 : 0;
+}
+
+class IntAsStringConverter implements JsonConverter<int, String> {
+  const IntAsStringConverter();
+
+  @override
+  int fromJson(String json) => int.parse(json);
+
+  @override
+  String toJson(int object) => object.toString();
+}
+
+class UpperCaseConverter implements JsonConverter<String, String> {
+  const UpperCaseConverter();
+
+  @override
+  String fromJson(String json) => json.toUpperCase();
+
+  @override
+  String toJson(String object) => object.toUpperCase();
+}
+
+class TagConverter implements JsonConverter<Object?, Object?> {
+  const TagConverter();
+
+  @override
+  Object? fromJson(Object? json) => 'dec:\$json';
+
+  @override
+  Object? toJson(Object? object) => 'enc:\$object';
+}
 ''';
 
 void main() {
@@ -376,6 +416,329 @@ if (json['a'] != 'firstVal') {
 final decoded = Audit38d.fromJson(json);
 if (decoded.a != Audit38dEnum.firstVal) {
   throw StateError('Expected Audit38dEnum.firstVal, got ${decoded.a}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'bug_map_value_converter_field_level_round_trip',
+        elementName: 'MapValueConverterField',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterField {
+  @BoolAsIntConverter()
+  final Map<String, bool> flags;
+  @IntAsStringConverter()
+  final Map<String, int> counts;
+
+  MapValueConverterField(this.flags, this.counts);
+
+  factory MapValueConverterField.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterFieldFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterFieldToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = MapValueConverterField({'a': true, 'b': false}, {'c': 3});
+final json = jsonDecode(jsonEncode(inst.toJson())) as Map<String, dynamic>;
+if (jsonEncode(json) !=
+    '{"flags":{"a":1,"b":0},"counts":{"c":"3"}}') {
+  throw StateError('Unexpected toJson: ${jsonEncode(json)}');
+}
+final decoded = MapValueConverterField.fromJson(json);
+if (decoded.flags['a'] != true ||
+    decoded.flags['b'] != false ||
+    decoded.counts['c'] != 3) {
+  throw StateError(
+    'Round-trip mismatch: ${decoded.flags} ${decoded.counts}',
+  );
+}
+''',
+      ),
+      CodegenCase(
+        id: 'bug_map_value_converter_class_level_round_trip',
+        elementName: 'MapValueConverterClass',
+        declarations: r'''
+@JsonSerializable(converters: [BoolAsIntConverter()])
+class MapValueConverterClass {
+  final Map<String, bool> flags;
+
+  MapValueConverterClass(this.flags);
+
+  factory MapValueConverterClass.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterClassFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterClassToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = MapValueConverterClass({'a': true, 'b': false});
+final json = jsonDecode(jsonEncode(inst.toJson())) as Map<String, dynamic>;
+if (jsonEncode(json) != '{"flags":{"a":1,"b":0}}') {
+  throw StateError('Unexpected toJson: ${jsonEncode(json)}');
+}
+final decoded = MapValueConverterClass.fromJson(json);
+if (decoded.flags['a'] != true || decoded.flags['b'] != false) {
+  throw StateError('Round-trip mismatch: ${decoded.flags}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'bug_map_value_converter_any_map_round_trip',
+        elementName: 'MapValueConverterAnyMap',
+        declarations: r'''
+@JsonSerializable(anyMap: true)
+class MapValueConverterAnyMap {
+  @BoolAsIntConverter()
+  final Map<String, bool> flags;
+
+  MapValueConverterAnyMap(this.flags);
+
+  factory MapValueConverterAnyMap.fromJson(Map json) =>
+      _$MapValueConverterAnyMapFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterAnyMapToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = MapValueConverterAnyMap({'a': true, 'b': false});
+final json = jsonDecode(jsonEncode(inst.toJson())) as Map;
+final decoded = MapValueConverterAnyMap.fromJson(json);
+if (decoded.flags['a'] != true || decoded.flags['b'] != false) {
+  throw StateError('Round-trip mismatch: ${decoded.flags}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'bug_map_value_converter_nullable_value_round_trip',
+        elementName: 'MapValueConverterNullableValue',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterNullableValue {
+  @BoolAsIntConverter()
+  final Map<String, bool?> flags;
+
+  MapValueConverterNullableValue(this.flags);
+
+  factory MapValueConverterNullableValue.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterNullableValueFromJson(json);
+
+  Map<String, dynamic> toJson() =>
+      _$MapValueConverterNullableValueToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = MapValueConverterNullableValue({'a': true, 'b': null});
+final json = jsonDecode(jsonEncode(inst.toJson())) as Map<String, dynamic>;
+if (jsonEncode(json) != '{"flags":{"a":1,"b":null}}') {
+  throw StateError('Unexpected toJson: ${jsonEncode(json)}');
+}
+final decoded = MapValueConverterNullableValue.fromJson(json);
+if (decoded.flags['a'] != true ||
+    !decoded.flags.containsKey('b') ||
+    decoded.flags['b'] != null) {
+  throw StateError('Round-trip mismatch: ${decoded.flags}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'bug_map_value_converter_nested_map_round_trip',
+        elementName: 'MapValueConverterNested',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterNested {
+  @BoolAsIntConverter()
+  final Map<String, Map<String, bool>> flags;
+
+  MapValueConverterNested(this.flags);
+
+  factory MapValueConverterNested.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterNestedFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterNestedToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final inst = MapValueConverterNested({
+  'x': {'a': true, 'b': false},
+});
+final json = jsonDecode(jsonEncode(inst.toJson())) as Map<String, dynamic>;
+if (jsonEncode(json) != '{"flags":{"x":{"a":1,"b":0}}}') {
+  throw StateError('Unexpected toJson: ${jsonEncode(json)}');
+}
+final decoded = MapValueConverterNested.fromJson(json);
+if (decoded.flags['x']?['a'] != true || decoded.flags['x']?['b'] != false) {
+  throw StateError('Round-trip mismatch: ${decoded.flags}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'bug_map_value_converter_same_json_type_applied_on_decode',
+        elementName: 'MapValueConverterSameType',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterSameType {
+  @UpperCaseConverter()
+  final Map<String, String> names;
+
+  MapValueConverterSameType(this.names);
+
+  factory MapValueConverterSameType.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterSameTypeFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterSameTypeToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final encoded = MapValueConverterSameType({'a': 'x'}).toJson();
+if (jsonEncode(encoded) != '{"names":{"A":"X"}}') {
+  throw StateError('Unexpected toJson: ${jsonEncode(encoded)}');
+}
+final decoded = MapValueConverterSameType.fromJson(
+  jsonDecode('{"names":{"a":"x"}}') as Map<String, dynamic>,
+);
+if (decoded.names['A'] != 'X' || decoded.names.length != 1) {
+  throw StateError('Converter not applied on decode: ${decoded.names}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_value_converter_dynamic_value',
+        elementName: 'MapValueConverterDynamic',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterDynamic {
+  @TagConverter()
+  final Map<String, dynamic> m;
+
+  MapValueConverterDynamic(this.m);
+
+  factory MapValueConverterDynamic.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterDynamicFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterDynamicToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final decoded = MapValueConverterDynamic.fromJson(
+  jsonDecode('{"m":{"a":1}}') as Map<String, dynamic>,
+);
+// A `JsonConverter<Object?, Object?>` never applies to `dynamic` values, in
+// either direction, so the map is passed through as is.
+if (decoded.m['a'] != 1 ||
+    jsonEncode(decoded.toJson()) != '{"m":{"a":1}}') {
+  throw StateError('Expected pass through of dynamic values: ${decoded.m}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_value_converter_object_nullable_value',
+        elementName: 'MapValueConverterObjectNullable',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterObjectNullable {
+  @TagConverter()
+  final Map<String, Object?> m;
+
+  MapValueConverterObjectNullable(this.m);
+
+  factory MapValueConverterObjectNullable.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterObjectNullableFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterObjectNullableToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final decoded = MapValueConverterObjectNullable.fromJson(
+  jsonDecode('{"m":{"a":1}}') as Map<String, dynamic>,
+);
+if (decoded.m['a'] != 'dec:1') {
+  throw StateError('Converter not applied on decode: ${decoded.m}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_value_converter_dynamic_value_nullable_map',
+        elementName: 'MapValueConverterDynamicNullableMap',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterDynamicNullableMap {
+  @TagConverter()
+  final Map<String, dynamic>? m;
+
+  MapValueConverterDynamicNullableMap(this.m);
+
+  factory MapValueConverterDynamicNullableMap.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterDynamicNullableMapFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterDynamicNullableMapToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final decoded = MapValueConverterDynamicNullableMap.fromJson(
+  jsonDecode('{"m":{"a":1}}') as Map<String, dynamic>,
+);
+// A `JsonConverter<Object?, Object?>` never applies to `dynamic` values, in
+// either direction, so the map is passed through as is.
+if (decoded.m!['a'] != 1 ||
+    jsonEncode(decoded.toJson()) != '{"m":{"a":1}}') {
+  throw StateError('Expected pass through of dynamic values: ${decoded.m}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_value_converter_object_nullable_value_nullable_map',
+        elementName: 'MapValueConverterObjectNullableNullableMap',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterObjectNullableNullableMap {
+  @TagConverter()
+  final Map<String, Object?>? m;
+
+  MapValueConverterObjectNullableNullableMap(this.m);
+
+  factory MapValueConverterObjectNullableNullableMap.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterObjectNullableNullableMapFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterObjectNullableNullableMapToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final decoded = MapValueConverterObjectNullableNullableMap.fromJson(
+  jsonDecode('{"m":{"a":1}}') as Map<String, dynamic>,
+);
+if (decoded.m!['a'] != 'dec:1') {
+  throw StateError('Converter not applied on decode: ${decoded.m}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_key_converter_applied_on_decode_with_simple_value',
+        elementName: 'MapKeyConverterSimpleValue',
+        declarations: r'''
+@JsonSerializable()
+class MapKeyConverterSimpleValue {
+  @UpperCaseConverter()
+  final Map<String, int> counts;
+
+  MapKeyConverterSimpleValue(this.counts);
+
+  factory MapKeyConverterSimpleValue.fromJson(Map<String, dynamic> json) =>
+      _$MapKeyConverterSimpleValueFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapKeyConverterSimpleValueToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final encoded = MapKeyConverterSimpleValue({'a': 1}).toJson();
+if (jsonEncode(encoded) != '{"counts":{"A":1}}') {
+  throw StateError('Unexpected toJson: ${jsonEncode(encoded)}');
+}
+final decoded = MapKeyConverterSimpleValue.fromJson(
+  jsonDecode('{"counts":{"a":1}}') as Map<String, dynamic>,
+);
+if (decoded.counts['A'] != 1 || decoded.counts.length != 1) {
+  throw StateError('Key converter not applied on decode: ${decoded.counts}');
 }
 ''',
       ),

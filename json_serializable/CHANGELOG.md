@@ -18,6 +18,9 @@
 - Report an error when a `JsonKey.fromJson` or `JsonKey.toJson` function is not
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
+- Apply a `JsonConverter` for the key or value type of a `Map` field in
+  `fromJson`, as `toJson` already does, instead of skipping it when the value
+  type is a simple JSON type such as `String`, `int`, `bool`, `num` or `Object?`.
 
 ## 6.15.2
 
