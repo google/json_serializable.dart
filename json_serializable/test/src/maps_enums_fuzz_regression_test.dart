@@ -98,6 +98,16 @@ class UpperCaseConverter implements JsonConverter<String, String> {
   @override
   String toJson(String object) => object.toUpperCase();
 }
+
+class TagConverter implements JsonConverter<Object?, Object?> {
+  const TagConverter();
+
+  @override
+  Object? fromJson(Object? json) => 'dec:\$json';
+
+  @override
+  Object? toJson(Object? object) => 'enc:\$object';
+}
 ''';
 
 void main() {
@@ -589,6 +599,146 @@ final decoded = MapValueConverterSameType.fromJson(
 );
 if (decoded.names['A'] != 'X' || decoded.names.length != 1) {
   throw StateError('Converter not applied on decode: ${decoded.names}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_value_converter_dynamic_value',
+        elementName: 'MapValueConverterDynamic',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterDynamic {
+  @TagConverter()
+  final Map<String, dynamic> m;
+
+  MapValueConverterDynamic(this.m);
+
+  factory MapValueConverterDynamic.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterDynamicFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterDynamicToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final decoded = MapValueConverterDynamic.fromJson(
+  jsonDecode('{"m":{"a":1}}') as Map<String, dynamic>,
+);
+// A `JsonConverter<Object?, Object?>` never applies to `dynamic` values, in
+// either direction, so the map is passed through as is.
+if (decoded.m['a'] != 1 ||
+    jsonEncode(decoded.toJson()) != '{"m":{"a":1}}') {
+  throw StateError('Expected pass through of dynamic values: ${decoded.m}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_value_converter_object_nullable_value',
+        elementName: 'MapValueConverterObjectNullable',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterObjectNullable {
+  @TagConverter()
+  final Map<String, Object?> m;
+
+  MapValueConverterObjectNullable(this.m);
+
+  factory MapValueConverterObjectNullable.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterObjectNullableFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterObjectNullableToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final decoded = MapValueConverterObjectNullable.fromJson(
+  jsonDecode('{"m":{"a":1}}') as Map<String, dynamic>,
+);
+if (decoded.m['a'] != 'dec:1') {
+  throw StateError('Converter not applied on decode: ${decoded.m}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_value_converter_dynamic_value_nullable_map',
+        elementName: 'MapValueConverterDynamicNullableMap',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterDynamicNullableMap {
+  @TagConverter()
+  final Map<String, dynamic>? m;
+
+  MapValueConverterDynamicNullableMap(this.m);
+
+  factory MapValueConverterDynamicNullableMap.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterDynamicNullableMapFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterDynamicNullableMapToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final decoded = MapValueConverterDynamicNullableMap.fromJson(
+  jsonDecode('{"m":{"a":1}}') as Map<String, dynamic>,
+);
+// A `JsonConverter<Object?, Object?>` never applies to `dynamic` values, in
+// either direction, so the map is passed through as is.
+if (decoded.m!['a'] != 1 ||
+    jsonEncode(decoded.toJson()) != '{"m":{"a":1}}') {
+  throw StateError('Expected pass through of dynamic values: ${decoded.m}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_value_converter_object_nullable_value_nullable_map',
+        elementName: 'MapValueConverterObjectNullableNullableMap',
+        declarations: r'''
+@JsonSerializable()
+class MapValueConverterObjectNullableNullableMap {
+  @TagConverter()
+  final Map<String, Object?>? m;
+
+  MapValueConverterObjectNullableNullableMap(this.m);
+
+  factory MapValueConverterObjectNullableNullableMap.fromJson(Map<String, dynamic> json) =>
+      _$MapValueConverterObjectNullableNullableMapFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapValueConverterObjectNullableNullableMapToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final decoded = MapValueConverterObjectNullableNullableMap.fromJson(
+  jsonDecode('{"m":{"a":1}}') as Map<String, dynamic>,
+);
+if (decoded.m!['a'] != 'dec:1') {
+  throw StateError('Converter not applied on decode: ${decoded.m}');
+}
+''',
+      ),
+      CodegenCase(
+        id: 'map_key_converter_applied_on_decode_with_simple_value',
+        elementName: 'MapKeyConverterSimpleValue',
+        declarations: r'''
+@JsonSerializable()
+class MapKeyConverterSimpleValue {
+  @UpperCaseConverter()
+  final Map<String, int> counts;
+
+  MapKeyConverterSimpleValue(this.counts);
+
+  factory MapKeyConverterSimpleValue.fromJson(Map<String, dynamic> json) =>
+      _$MapKeyConverterSimpleValueFromJson(json);
+
+  Map<String, dynamic> toJson() => _$MapKeyConverterSimpleValueToJson(this);
+}
+''',
+        runtimeCheck: r'''
+final encoded = MapKeyConverterSimpleValue({'a': 1}).toJson();
+if (jsonEncode(encoded) != '{"counts":{"A":1}}') {
+  throw StateError('Unexpected toJson: ${jsonEncode(encoded)}');
+}
+final decoded = MapKeyConverterSimpleValue.fromJson(
+  jsonDecode('{"counts":{"a":1}}') as Map<String, dynamic>,
+);
+if (decoded.counts['A'] != 1 || decoded.counts.length != 1) {
+  throw StateError('Key converter not applied on decode: ${decoded.counts}');
 }
 ''',
       ),

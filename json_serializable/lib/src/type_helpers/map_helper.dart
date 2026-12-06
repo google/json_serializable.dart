@@ -108,7 +108,15 @@ class MapHelper extends TypeHelper<TypeHelperContextWithConfig> {
     final targetTypeIsNullable = defaultProvided || targetType.isNullableType;
     final optionalQuestion = targetTypeIsNullable ? '?' : '';
 
-    if (!isKeyStringable) {
+    final customKeyConverter = const JsonConverterHelper(
+      forMapKey: true,
+    ).deserialize(keyArg, refer(keyParam), context, false);
+
+    // A `JsonConverter` for the key or value type must be applied to each
+    // entry, so the shortcuts below, which only cast, cannot be used.
+    if (!isKeyStringable &&
+        customKeyConverter == null &&
+        hasConverterNullEncode(valueArg, context) == null) {
       if (valueArgIsAny) {
         if (context.config.anyMap) {
           if (keyArg.isLikeDynamic) {
@@ -129,8 +137,6 @@ class MapHelper extends TypeHelper<TypeHelperContextWithConfig> {
       }
 
       if (!targetTypeIsNullable &&
-          // A `JsonConverter` for the value type must be applied to each value
-          hasConverterNullEncode(valueArg, context) == null &&
           (valueArgIsAny ||
               // explicitly exclude double since we need to do an explicit
               // `toDouble` on input values
@@ -161,9 +167,6 @@ class MapHelper extends TypeHelper<TypeHelperContextWithConfig> {
         keyArg is DynamicType;
 
     Expression keyUsage;
-    final customKeyConverter = const JsonConverterHelper(
-      forMapKey: true,
-    ).deserialize(keyArg, refer(keyParam), context, false);
     if (customKeyConverter != null) {
       if (!isAnyMapKey &&
           customKeyConverter is LambdaResult &&
