@@ -138,6 +138,7 @@ Iterable<_PropertyInfo> _propertiesFor(
       name,
       field.type,
       isRequired: calculateIsRequired(),
+      disallowNullValue: jsonKey.disallowNullValue,
       defaultValue: defaultValueObj,
       description: description,
     );
@@ -198,6 +199,7 @@ Map<String, dynamic> _generateSchemaForProperties(
       generatedSchemas,
       seenTypes: seenTypes,
       rootType: rootType,
+      allowNull: !property.disallowNullValue,
     );
 
     if (property.description != null) {
@@ -226,11 +228,17 @@ Map<String, dynamic> _generateSchemaForProperties(
   };
 }
 
+/// Returns the schema for [rawType].
+///
+/// A nullable [rawType] also accepts `null`, unless [allowNull] is `false`.
+/// Fields with `JsonKey.disallowNullValue` pass `false`: `null` is rejected
+/// by `fromJson` and left out by `toJson`.
 Map<String, dynamic> _getPropertySchema(
   DartType rawType,
   Map<String, Map<String, dynamic>> generatedSchemas, {
   Set<DartType> seenTypes = const {},
   required DartType rootType,
+  bool allowNull = true,
 }) {
   final schema = _getNonNullableSchema(
     rawType.promoteNonNullable(),
@@ -238,7 +246,7 @@ Map<String, dynamic> _getPropertySchema(
     seenTypes: seenTypes,
     rootType: rootType,
   );
-  return rawType.isNullableType ? _allowNull(schema) : schema;
+  return allowNull && rawType.isNullableType ? _allowNull(schema) : schema;
 }
 
 /// Returns [schema] modified to also accept `null`.
@@ -493,6 +501,7 @@ class _PropertyInfo {
   final String name;
   final DartType type;
   final bool isRequired;
+  final bool disallowNullValue;
   final DartObject? defaultValue;
   final String? description;
 
@@ -500,6 +509,7 @@ class _PropertyInfo {
     this.name,
     this.type, {
     required this.isRequired,
+    required this.disallowNullValue,
     this.defaultValue,
     this.description,
   });
