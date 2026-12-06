@@ -28,7 +28,9 @@ enum HiddenEnum {
 
 typedef PrefixedEnumAlias = HiddenEnum;
 
-enum PrefixedGenericEnum<T> { intVal<int>(), strVal<String>() }
+class _PrivateTypeArg {}
+
+enum PrefixedGenericEnum<T> { intVal<int>(), privateVal<_PrivateTypeArg>() }
 
 class PrefixedDurationConverter implements JsonConverter<Duration, int> {
   const PrefixedDurationConverter();
@@ -57,4 +59,24 @@ class UnimportedAliasBase {
 
 class UnimportedNestedBase {
   UnimportedNested? hiddenNestedField;
+}
+
+class UnimportedUnsupported {}
+
+class UnimportedUnsupportedListBase {
+  List<UnimportedUnsupported>? hiddenUnsupportedList;
+}
+
+class _PrivateNested {
+  _PrivateNested();
+
+  // ignore: unused_element
+  factory _PrivateNested.fromJson(Map<String, dynamic> _) => _PrivateNested();
+
+  Map<String, dynamic> toJson() => <String, dynamic>{};
+}
+
+class PrivateNestedBase {
+  // ignore: library_private_types_in_public_api
+  _PrivateNested? privateNestedField;
 }

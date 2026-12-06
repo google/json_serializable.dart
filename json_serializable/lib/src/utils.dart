@@ -241,6 +241,31 @@ DartType _makeNullable(DartType type, LibraryElement library) {
   );
 }
 
+LibraryElement _currentTargetLibrary() {
+  final library = Zone.current[#_targetLibrary] as LibraryElement?;
+  if (library == null) {
+    throw StateError('typeToCode called outside runWithTargetLibrary');
+  }
+  return library;
+}
+
+Never _throwUnresolvable(Element element, LibraryElement library) {
+  final name = element.displayName;
+  final source = switch (element.library?.uri) {
+    final uri? => ' from `$uri`',
+    null => '',
+  };
+  final hint = element.isPrivate
+      ? '`$name` is private to its declaring library.'
+      : library.firstFragment.scope.lookup(name).getter != null
+      ? 'Add a prefixed import for `$name`.'
+      : 'Add an import for `$name`.';
+  throw InvalidGenerationSourceError(
+    'Cannot refer to `$name`$source in `${library.uri}`. $hint',
+    element: element,
+  );
+}
+
 /// Return the Dart code presentation for the given [type].
 ///
 /// When [allowUnresolvable] is `false` (the default, for emitted Dart source),
@@ -252,28 +277,23 @@ String typeToCode(
   bool forceNullable = false,
   bool allowUnresolvable = false,
 }) {
-  final library = Zone.current[#_targetLibrary] as LibraryElement?;
-  if (library == null) {
-    throw StateError('typeToCode called outside runWithTargetLibrary');
-  }
+  final library = _currentTargetLibrary();
   final target = forceNullable ? _makeNullable(type, library) : type;
-  return typeToSource(
-    target,
-    library: library,
-    onUnresolvable: allowUnresolvable
-        ? (element) => element.displayName
-        : (element) {
-            final source = switch (element.library?.uri) {
-              final uri? => ' from `$uri`',
-              null => '',
-            };
-            throw InvalidGenerationSourceError(
-              'Cannot refer to `${element.displayName}`$source in '
-              '`${library.uri}`. Add an import for `${element.displayName}`.',
-              element: element,
-            );
-          },
-  );
+  try {
+    return typeToSource(
+      target,
+      library: library,
+      onUnresolvable: allowUnresolvable
+          ? (element) => element.displayName
+          : (element) => _throwUnresolvable(element, library),
+    );
+    // ignore: avoid_catching_errors
+  } on UnsupportedError {
+    if (allowUnresolvable) {
+      return target.getDisplayString();
+    }
+    rethrow;
+  }
 }
 
 /// Unwraps any leading type alias whose target is a type parameter.
@@ -302,9 +322,19 @@ DartType unwrapTypeParameterAlias(DartType type) {
 /// Unwraps type-parameter aliases and omits type arguments, both of which Dart
 /// forbids on static member access (`class_instantiation_access_to_member`).
 String staticTargetTypeCode(DartType type) {
-  final code = typeToCode(unwrapTypeParameterAlias(type).promoteNonNullable());
+  final library = _currentTargetLibrary();
+  final unwrapped = unwrapTypeParameterAlias(type).promoteNonNullable();
+  // Return '' for unresolvable elements so private or unimported type arguments
+  // (stripped below) do not fail resolution; if the target itself is
+  // unresolvable, `target` is empty and `typeToCode` throws for it.
+  final code = typeToSource(
+    unwrapped,
+    library: library,
+    onUnresolvable: (_) => '',
+  );
   final genericStart = code.indexOf('<');
-  return genericStart == -1 ? code : code.substring(0, genericStart);
+  final target = genericStart == -1 ? code : code.substring(0, genericStart);
+  return target.isEmpty ? typeToCode(unwrapped) : target;
 }
 
 /// Converts [obj] to a Dart code String, properly evaluating [Expression]s

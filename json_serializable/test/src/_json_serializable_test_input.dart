@@ -13,7 +13,7 @@ import 'issue_1124_typedef_base.dart' show Issue1124Base;
 import 'issue_1124_typedef_base.dart' as issue1124_prefix;
 import 'issue_19_prefixed_types.dart'
     as issue19_prefix
-    hide HiddenEnum, UnimportedAlias, UnimportedNested;
+    hide HiddenEnum, UnimportedAlias, UnimportedNested, UnimportedUnsupported;
 
 part 'checked_test_input.dart';
 part 'constants_copy.dart';
@@ -878,7 +878,7 @@ PrefixedImportsTest _$PrefixedImportsTestFromJson(Map<String, dynamic> json) =>
             _$PrefixedGenericEnumEnumMap,
             json['genericKind'],
           ) ??
-          issue19_prefix.PrefixedGenericEnum.intVal,
+          issue19_prefix.PrefixedGenericEnum.privateVal,
       duration: const issue19_prefix.PrefixedDurationConverter().fromJson(
         (json['duration'] as num).toInt(),
       ),
@@ -916,7 +916,7 @@ const _$HiddenEnumEnumMap = {
 
 const _$PrefixedGenericEnumEnumMap = {
   issue19_prefix.PrefixedGenericEnum.intVal: 'intVal',
-  issue19_prefix.PrefixedGenericEnum.strVal: 'strVal',
+  issue19_prefix.PrefixedGenericEnum.privateVal: 'privateVal',
 };
 ''')
 @JsonSerializable()
@@ -931,8 +931,8 @@ class PrefixedImportsTest extends issue19_prefix.UnimportedAliasBase {
   final issue19_prefix.PrefixedNullableEnum nullableKind;
   final issue19_prefix.PrefixedEnumAlias aliasedKind;
   final IdentityAlias<issue19_prefix.PrefixedEnum> identityKind;
-  @JsonKey(defaultValue: issue19_prefix.PrefixedGenericEnum.intVal)
-  final issue19_prefix.PrefixedGenericEnum<int> genericKind;
+  @JsonKey(defaultValue: issue19_prefix.PrefixedGenericEnum.privateVal)
+  final issue19_prefix.PrefixedGenericEnum<Object> genericKind;
   final Duration duration;
 
   PrefixedImportsTest({
@@ -955,6 +955,25 @@ class PrefixedImportsTest extends issue19_prefix.UnimportedAliasBase {
 @JsonSerializable()
 class UnresolvableInheritedTypeTest
     extends issue19_prefix.UnimportedNestedBase {}
+
+@ShouldThrow(
+  'Cannot refer to `_PrivateNested` from '
+  '`package:__test__/issue_19_prefixed_types.dart` in '
+  '`package:__test__/_json_serializable_test_input.dart`. '
+  '`_PrivateNested` is private to its declaring library.',
+)
+@JsonSerializable()
+class UnresolvablePrivateInheritedTypeTest
+    extends issue19_prefix.PrivateNestedBase {}
+
+@ShouldThrow(
+  'Could not generate `fromJson` code for `hiddenUnsupportedList` because of '
+  'type `UnimportedUnsupported`.',
+  element: 'hiddenUnsupportedList',
+)
+@JsonSerializable()
+class UnresolvableDiagnosticTypeTest
+    extends issue19_prefix.UnimportedUnsupportedListBase {}
 
 @ShouldGenerate(r'''
 TearOffFromJsonClass _$TearOffFromJsonClassFromJson(
