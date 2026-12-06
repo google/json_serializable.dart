@@ -243,7 +243,7 @@ _JsonConvertData? _typeConverterFrom(
     }
 
     if (matchingAnnotations.length > 1) {
-      final targetTypeCode = typeToCode(targetType);
+      final targetTypeCode = typeToCode(targetType, allowUnresolvable: true);
       throw InvalidGenerationSourceError(
         'Found more than one matching converter for `$targetTypeCode`.',
         element: matchingAnnotations[1].elementAnnotation?.element,

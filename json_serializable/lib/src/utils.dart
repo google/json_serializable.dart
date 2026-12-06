@@ -228,84 +228,52 @@ String encodedFieldName(FieldRename fieldRename, String declaredName) =>
 T runWithTargetLibrary<T>(LibraryElement library, T Function() action) =>
     runZoned(action, zoneValues: {#_targetLibrary: library});
 
-bool _isAliasInScope(TypeAliasElement element) {
-  if (element.isPrivate) return false;
-  final library = Zone.current[#_targetLibrary] as LibraryElement?;
-  if (library == null) return true;
-  final name = element.name;
-  return name != null &&
-      library.firstFragment.scope.lookup(name).getter == element;
+DartType _makeNullable(DartType type, LibraryElement library) {
+  if (type.alias case final alias?) {
+    return alias.element.instantiate(
+      typeArguments: alias.typeArguments,
+      nullabilitySuffix: NullabilitySuffix.question,
+    );
+  }
+  return library.typeSystem.leastUpperBound(
+    type,
+    library.typeProvider.nullType,
+  );
 }
 
 /// Return the Dart code presentation for the given [type].
 ///
-/// This function is intentionally limited, and does not support all possible
-/// types. Specifically, it supports [InterfaceType]s, [RecordType]s,
-/// [TypeParameterType]s, and [DynamicType]s.
-String typeToCode(DartType type, {bool forceNullable = false}) {
-  if (type.alias case final alias?) {
-    if (alias.element.aliasedType case final TypeParameterType aliasedParam) {
-      final index = alias.element.typeParameters.indexOf(aliasedParam.element);
-      if (index >= 0) {
-        final argType = alias.typeArguments[index];
-        return type.isNullableType || forceNullable
-            ? typeToCode(argType, forceNullable: true)
-            : typeToCode(argType.promoteNonNullable());
-      }
-    }
-    if (_isAliasInScope(alias.element)) {
-      return [
-        alias.element.name,
-        if (alias.typeArguments.isNotEmpty)
-          '<${alias.typeArguments.map(typeToCode).join(', ')}>',
-        if (!alias.element.aliasedType.isNullableType &&
-            (type.isNullableType || forceNullable))
-          '?',
-      ].join();
-    }
+/// When [allowUnresolvable] is `false` (the default, for emitted Dart source),
+/// throws [InvalidGenerationSourceError] if a declaration cannot be referred
+/// to in the target library. Pass `allowUnresolvable: true` when formatting
+/// types for diagnostic error messages.
+String typeToCode(
+  DartType type, {
+  bool forceNullable = false,
+  bool allowUnresolvable = false,
+}) {
+  final library = Zone.current[#_targetLibrary] as LibraryElement?;
+  if (library == null) {
+    throw StateError('typeToCode called outside runWithTargetLibrary');
   }
-  return switch (type) {
-    DynamicType() => 'dynamic',
-    InterfaceType() => [
-      type.element.name,
-      if (type.typeArguments.isNotEmpty)
-        '<${type.typeArguments.map(typeToCode).join(', ')}>',
-      if (type.isNullableType || forceNullable) '?',
-    ].join(),
-    TypeParameterType() => [
-      type.element.name,
-      if (type.nullabilitySuffix == NullabilitySuffix.question || forceNullable)
-        '?',
-    ].join(),
-    RecordType() => _recordTypeToCode(type, forceNullable),
-    _ => type.getDisplayString(),
-  };
-}
-
-String _recordTypeToCode(RecordType type, bool forceNullable) {
-  final positional = type.positionalFields
-      .map((f) => typeToCode(f.type))
-      .join(', ');
-  final named = type.namedFields
-      .map((f) => '${typeToCode(f.type)} ${f.name}')
-      .join(', ');
-
-  final buffer = StringBuffer('(');
-  if (positional.isNotEmpty) {
-    buffer.write(positional);
-    if (named.isNotEmpty) buffer.write(', ');
-  }
-  if (named.isNotEmpty) {
-    buffer.write('{$named}');
-  }
-  if (type.positionalFields.length == 1 && type.namedFields.isEmpty) {
-    buffer.write(',');
-  }
-  buffer.write(')');
-  if (type.isNullableType || forceNullable) {
-    buffer.write('?');
-  }
-  return buffer.toString();
+  final target = forceNullable ? _makeNullable(type, library) : type;
+  return typeToSource(
+    target,
+    library: library,
+    onUnresolvable: allowUnresolvable
+        ? (element) => element.displayName
+        : (element) {
+            final source = switch (element.library?.uri) {
+              final uri? => ' from `$uri`',
+              null => '',
+            };
+            throw InvalidGenerationSourceError(
+              'Cannot refer to `${element.displayName}`$source in '
+              '`${library.uri}`. Add an import for `${element.displayName}`.',
+              element: element,
+            );
+          },
+  );
 }
 
 /// Converts [obj] to a Dart code String, properly evaluating [Expression]s
