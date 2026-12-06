@@ -18,6 +18,11 @@
 - Report an error when a `JsonKey.fromJson` or `JsonKey.toJson` function is not
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
+- Qualify bare class-scoped `static const` and `static` method tear-off
+  constructor default values (including nested expressions, string
+  interpolations, and `super` parameter defaults) in generated `fromJson`
+  functions.
+  ([#946](https://github.com/google/json_serializable.dart/issues/946))
 
 ## 6.15.2
 

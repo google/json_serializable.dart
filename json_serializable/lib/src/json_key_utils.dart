@@ -449,6 +449,7 @@ String? _ctorParamDefault(FormalParameterElement? ctorParam) {
   if (code == null) {
     return null;
   }
+  final targetLibrary = ctorParam?.library;
   var param = ctorParam;
   Expression? initializer;
   while (param != null && initializer == null) {
@@ -460,20 +461,30 @@ String? _ctorParamDefault(FormalParameterElement? ctorParam) {
   if (initializer == null) {
     return code;
   }
-  // Work around `RecordLiteral.toSource()` omitting `const` (analyzer
-  // <= 14.6.0) and single-positional trailing commas
-  // (https://github.com/dart-lang/sdk/issues/64883), and
-  // `RecordTypeAnnotation.toSource()` omitting single-positional trailing
-  // commas (https://github.com/dart-lang/sdk/issues/61390).
-  return _formatDefaultAst(initializer) ?? code;
+  // Format from `constantInitializer` to:
+  // 1. Qualify bare class-scoped static members (e.g. `defaultValue` ->
+  //    `ClassName.defaultValue`) since `_$FromJson` is top-level.
+  // 2. Work around `RecordLiteral.toSource()` omitting `const` (analyzer
+  //    <= 14.6.0) and single-positional trailing commas
+  //    (https://github.com/dart-lang/sdk/issues/64883), and
+  //    `RecordTypeAnnotation.toSource()` omitting single-positional trailing
+  //    commas (https://github.com/dart-lang/sdk/issues/61390).
+  return _formatDefaultAst(initializer, targetLibrary) ?? code;
 }
 
-String? _formatDefaultAst(AstNode node) {
+String? _formatDefaultAst(AstNode node, LibraryElement? targetLibrary) {
+  if (node is SimpleIdentifier) {
+    return _formatSimpleIdentifier(node, targetLibrary);
+  }
+  if (node is InterpolationExpression) {
+    final formatted = _formatDefaultAst(node.expression, targetLibrary);
+    return formatted == null ? null : '\${$formatted}';
+  }
   if (node is RecordLiteral) {
-    return _formatRecordLiteral(node);
+    return _formatRecordLiteral(node, targetLibrary);
   }
   if (node is RecordTypeAnnotation) {
-    return _formatRecordTypeAnnotation(node);
+    return _formatRecordTypeAnnotation(node, targetLibrary);
   }
   final children = <AstNode>[];
   node.visitChildren(_DirectChildCollector(children));
@@ -482,7 +493,7 @@ String? _formatDefaultAst(AstNode node) {
   }
   List<String?>? formattedChildren;
   for (var i = 0; i < children.length; i++) {
-    final formatted = _formatDefaultAst(children[i]);
+    final formatted = _formatDefaultAst(children[i], targetLibrary);
     if (formatted != null) {
       (formattedChildren ??= List<String?>.filled(children.length, null))[i] =
           formatted;
@@ -497,13 +508,103 @@ String? _formatDefaultAst(AstNode node) {
         formattedChildren[i] ?? children[i].toSource(),
     ].join();
   }
-  return _spliceFormattedChildren(node.toSource(), children, formattedChildren);
+  final raw = node.toSource();
+  // In analyzer >=14, named arguments and named record fields store their name
+  // as a Token rather than an AstNode, so `children` only contains the value
+  // expression. Handle `name: expr` directly so splicing does not match `name`
+  // when the value identifier shares the same name (e.g. `thing: thing`).
+  if (children.length == 1) {
+    final childRaw = children.single.toSource();
+    final labelPrefix = '${node.beginToken.lexeme}: ';
+    if (raw == '$labelPrefix$childRaw') {
+      return '$labelPrefix${formattedChildren.single}';
+    }
+  }
+  return _spliceFormattedChildren(raw, children, formattedChildren);
 }
 
-String? _formatRecordLiteral(RecordLiteral node) {
+String? _formatSimpleIdentifier(
+  SimpleIdentifier node,
+  LibraryElement? targetLibrary,
+) {
+  if (_isQualifiedOrNonValueIdentifier(node)) {
+    return null;
+  }
+  final element = node.element;
+  final isStaticMember = switch (element) {
+    PropertyAccessorElement(:final isStatic) => isStatic,
+    FieldElement(:final isStatic) => isStatic,
+    MethodElement(:final isStatic) => isStatic,
+    _ => false,
+  };
+  if (!isStaticMember) {
+    return null;
+  }
+  final enclosing = element?.enclosingElement;
+  if (enclosing is! InterfaceElement) {
+    return null;
+  }
+  final qualifier = _qualifierForInterface(enclosing, targetLibrary);
+  return qualifier == null ? null : '$qualifier.${node.name}';
+}
+
+bool _isQualifiedOrNonValueIdentifier(SimpleIdentifier node) =>
+    switch (node.parent) {
+      PrefixedIdentifier(:final identifier) => identical(identifier, node),
+      PropertyAccess(:final propertyName) => identical(propertyName, node),
+      ConstructorName(:final name) => identical(name, node),
+      ConstructorSelector(:final name) => identical(name, node),
+      MethodInvocation(:final methodName, :final realTarget) =>
+        identical(methodName, node) && realTarget != null,
+      DotShorthandPropertyAccess(:final propertyName) => identical(
+        propertyName,
+        node,
+      ),
+      DotShorthandInvocation(:final memberName) => identical(memberName, node),
+      DotShorthandConstructorInvocation(:final constructorName) => identical(
+        constructorName,
+        node,
+      ),
+      Annotation(:final constructorName) => identical(constructorName, node),
+      Label() => true,
+      _ => false,
+    };
+
+String? _qualifierForInterface(
+  InterfaceElement enclosing,
+  LibraryElement? targetLibrary,
+) {
+  final name = enclosing.name;
+  if (name == null) {
+    return null;
+  }
+  if (targetLibrary == null || enclosing.library == targetLibrary) {
+    return name;
+  }
+  final scopeFragment = targetLibrary.firstFragment;
+  if (scopeFragment.scope.lookup(name).getter == enclosing) {
+    return name;
+  }
+  for (final prefix in scopeFragment.prefixes) {
+    final prefixName = prefix.name;
+    if (prefixName == null ||
+        prefix.imports.every((i) => i.prefix?.isDeferred ?? false)) {
+      continue;
+    }
+    if (prefix.scope.lookup(name).getter == enclosing) {
+      return '$prefixName.$name';
+    }
+  }
+  return name;
+}
+
+String? _formatRecordLiteral(
+  RecordLiteral node,
+  LibraryElement? targetLibrary,
+) {
   final prefix = node.constKeyword != null ? 'const ' : '';
   final fields = node.fields
-      .map((f) => _formatDefaultAst(f) ?? f.toSource())
+      .map((f) => _formatDefaultAst(f, targetLibrary) ?? f.toSource())
       .join(', ');
   final isSinglePositional = switch (node.staticType) {
     RecordType(:final positionalFields, :final namedFields) =>
@@ -515,14 +616,18 @@ String? _formatRecordLiteral(RecordLiteral node) {
   return formatted == node.toSource() ? null : formatted;
 }
 
-String? _formatRecordTypeAnnotation(RecordTypeAnnotation node) {
+String? _formatRecordTypeAnnotation(
+  RecordTypeAnnotation node,
+  LibraryElement? targetLibrary,
+) {
   final positional = node.positionalFields
-      .map(_formatRecordTypeField)
+      .map((f) => _formatRecordTypeField(f, targetLibrary))
       .join(', ');
   final named = node.namedFields;
-  final namedCode = named == null
-      ? null
-      : '{${named.fields.map(_formatRecordTypeField).join(', ')}}';
+  final namedFields = named?.fields
+      .map((f) => _formatRecordTypeField(f, targetLibrary))
+      .join(', ');
+  final namedCode = namedFields == null ? null : '{$namedFields}';
   final body = switch ((node.positionalFields.length, namedCode)) {
     (1, null) => '$positional,',
     (> 0, final n?) => '$positional, $n',
@@ -534,8 +639,12 @@ String? _formatRecordTypeAnnotation(RecordTypeAnnotation node) {
   return formatted == node.toSource() ? null : formatted;
 }
 
-String _formatRecordTypeField(RecordTypeAnnotationField field) {
-  final type = _formatDefaultAst(field.type) ?? field.type.toSource();
+String _formatRecordTypeField(
+  RecordTypeAnnotationField field,
+  LibraryElement? targetLibrary,
+) {
+  final type =
+      _formatDefaultAst(field.type, targetLibrary) ?? field.type.toSource();
   final name = field.name?.lexeme;
   return name == null ? type : '$type $name';
 }
