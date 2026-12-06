@@ -18,6 +18,11 @@
 - Report an error when a `JsonKey.fromJson` or `JsonKey.toJson` function is not
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
+- Fix `Map` keys with `int` or mixed `int`/`String` `@JsonValue` enum values by
+  generating a string-keyed enum map (`_$<Enum>EnumKeyMap`), handling `int` keys
+  under `anyMap: true`, and rejecting enum `Map` keys with `null` or colliding
+  JSON key encodings.
+  ([#1362](https://github.com/google/json_serializable.dart/issues/1362))
 
 ## 6.15.2
 

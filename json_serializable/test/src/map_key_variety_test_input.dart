@@ -61,3 +61,98 @@ Map keys must be one of: Object, dynamic, enum, String, BigInt, DateTime, int, U
 class MapKeyNoNullableInt {
   late Map<int?, int> value;
 }
+
+enum MixedEnumKey {
+  @JsonValue(1)
+  slot1,
+  @JsonValue(2)
+  slot2,
+  @JsonValue('3')
+  slot3,
+}
+
+enum NumericStringEnumKey {
+  @JsonValue('1')
+  one,
+  @JsonValue('2')
+  two,
+}
+
+@ShouldGenerate(r'''
+MapKeyEnumVariety _$MapKeyEnumVarietyFromJson(
+  Map<String, dynamic> json,
+) => MapKeyEnumVariety()
+  ..mixedEnumMap = (json['mixedEnumMap'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry($enumDecode(_$MixedEnumKeyEnumKeyMap, k), e as String),
+  )
+  ..stringNumEnumMap = (json['stringNumEnumMap'] as Map<String, dynamic>).map(
+    (k, e) =>
+        MapEntry($enumDecode(_$NumericStringEnumKeyEnumMap, k), e as String),
+  );
+
+Map<String, dynamic> _$MapKeyEnumVarietyToJson(MapKeyEnumVariety instance) =>
+    <String, dynamic>{
+      'mixedEnumMap': instance.mixedEnumMap.map(
+        (k, e) => MapEntry(_$MixedEnumKeyEnumKeyMap[k]!, e),
+      ),
+      'stringNumEnumMap': instance.stringNumEnumMap.map(
+        (k, e) => MapEntry(_$NumericStringEnumKeyEnumMap[k]!, e),
+      ),
+    };
+
+const _$MixedEnumKeyEnumKeyMap = {
+  MixedEnumKey.slot1: '1',
+  MixedEnumKey.slot2: '2',
+  MixedEnumKey.slot3: '3',
+};
+
+const _$NumericStringEnumKeyEnumMap = {
+  NumericStringEnumKey.one: '1',
+  NumericStringEnumKey.two: '2',
+};
+''')
+@JsonSerializable()
+class MapKeyEnumVariety {
+  late Map<MixedEnumKey, String> mixedEnumMap;
+  late Map<NumericStringEnumKey, String> stringNumEnumMap;
+}
+
+@ShouldGenerate(r'''
+MapKeyEnumAnyMap _$MapKeyEnumAnyMapFromJson(Map json) => MapKeyEnumAnyMap()
+  ..mixedEnumMap = (json['mixedEnumMap'] as Map).map(
+    (k, e) => MapEntry(
+      $enumDecode(_$MixedEnumKeyEnumKeyMap, k is int ? k.toString() : k),
+      e as String,
+    ),
+  )
+  ..stringNumEnumMap = (json['stringNumEnumMap'] as Map).map(
+    (k, e) =>
+        MapEntry($enumDecode(_$NumericStringEnumKeyEnumMap, k), e as String),
+  );
+
+Map<String, dynamic> _$MapKeyEnumAnyMapToJson(MapKeyEnumAnyMap instance) =>
+    <String, dynamic>{
+      'mixedEnumMap': instance.mixedEnumMap.map(
+        (k, e) => MapEntry(_$MixedEnumKeyEnumKeyMap[k]!, e),
+      ),
+      'stringNumEnumMap': instance.stringNumEnumMap.map(
+        (k, e) => MapEntry(_$NumericStringEnumKeyEnumMap[k]!, e),
+      ),
+    };
+
+const _$MixedEnumKeyEnumKeyMap = {
+  MixedEnumKey.slot1: '1',
+  MixedEnumKey.slot2: '2',
+  MixedEnumKey.slot3: '3',
+};
+
+const _$NumericStringEnumKeyEnumMap = {
+  NumericStringEnumKey.one: '1',
+  NumericStringEnumKey.two: '2',
+};
+''')
+@JsonSerializable(anyMap: true)
+class MapKeyEnumAnyMap {
+  late Map<MixedEnumKey, String> mixedEnumMap;
+  late Map<NumericStringEnumKey, String> stringNumEnumMap;
+}

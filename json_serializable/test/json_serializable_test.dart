@@ -165,6 +165,8 @@ const _expectedAnnotatedTests = {
   'JustSetterNoFromJson',
   'JustSetterNoToJson',
   'KeyDupesField',
+  'MapKeyEnumAnyMap',
+  'MapKeyEnumVariety',
   'MapKeyNoNullableInt',
   'MapKeyNoNullableObject',
   'MapKeyNoNullableString',

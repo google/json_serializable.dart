@@ -25,11 +25,19 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
     Expression expression,
     TypeHelperContextWithConfig context,
   ) {
-    final memberContent = enumValueMapFromType(targetType);
-
-    if (memberContent == null) {
+    if (!targetType.isEnum) {
       return null;
     }
+
+    if (toCodeString(expression) == keyParam) {
+      final keyMapInfo = enumKeyMapInfo(targetType, context.fieldElement)!;
+
+      context.addMember(keyMapInfo.memberContent);
+
+      return refer(keyMapInfo.mapName).index(expression).nullChecked;
+    }
+
+    final memberContent = enumValueMapFromType(targetType)!;
 
     context.addMember(memberContent);
 
@@ -50,16 +58,29 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
     TypeHelperContextWithConfig context,
     bool defaultProvided,
   ) {
-    final memberContent = enumValueMapFromType(targetType);
-
-    if (memberContent == null) {
+    if (!targetType.isEnum) {
       return null;
     }
 
-    final exprStr = toCodeString(expression);
-    final isMapKey = exprStr == keyParam;
+    if (toCodeString(expression) == keyParam) {
+      final keyMapInfo = enumKeyMapInfo(targetType, context.fieldElement)!;
+
+      context.addMember(keyMapInfo.memberContent);
+
+      var expr = expression;
+      if (keyMapInfo.usesStringifiedKeyMap && context.config.anyMap) {
+        expr = expr
+            .isA(refer('int'))
+            .conditional(expr.property('toString').call([]), expr);
+      }
+
+      return refer(r'$enumDecode').call([refer(keyMapInfo.mapName), expr]);
+    }
+
+    final memberContent = enumValueMapFromType(targetType)!;
+
     final jsonKey = jsonKeyForField(context.fieldElement, context.config);
-    final unknownEnumValue = isMapKey ? null : jsonKey.unknownEnumValue;
+    final unknownEnumValue = jsonKey.unknownEnumValue;
 
     if (!targetType.isNullableType &&
         unknownEnumValue == jsonKeyNullForUndefinedEnumValueFieldName) {
@@ -69,21 +90,6 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
         '`JsonKey.unknownEnumValue` unless the field is nullable.',
         element: context.fieldElement,
       );
-    }
-
-    var expr = expression;
-    if (isMapKey) {
-      final encodedValues = enumEncodedValues(targetType);
-      if (encodedValues != null && encodedValues.any((v) => v is int)) {
-        final keyString = context.config.anyMap
-            ? castExpression(expr, 'String')
-            : expr;
-        if (encodedValues.every((v) => v is int || v == null)) {
-          expr = refer('int.parse').call([keyString]);
-        } else {
-          expr = refer('int.tryParse').call([keyString]).ifNullThen(keyString);
-        }
-      }
     }
 
     final nullEnumValue = enumValueForNull(targetType);
@@ -102,11 +108,15 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
 
     final decoded = refer(
       functionName,
-    ).call([refer(constMapName(targetType)), expr], namedArgs);
+    ).call([refer(constMapName(targetType)), expression], namedArgs);
     if (!targetType.isNullableType && nullEnumValue != null) {
       final withNullEnum = decoded.ifNullThen(refer(nullEnumValue));
       if (defaultProvided) {
-        return DefaultContainer(expr, withNullEnum, checkKeyPresence: true);
+        return DefaultContainer(
+          expression,
+          withNullEnum,
+          checkKeyPresence: true,
+        );
       }
       return withNullEnum;
     }

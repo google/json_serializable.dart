@@ -15,6 +15,9 @@ import 'utils.dart';
 String constMapName(DartType targetType) =>
     '_\$${targetType.element!.name}EnumMap';
 
+String constKeyMapName(DartType targetType) =>
+    '_\$${targetType.element!.name}EnumKeyMap';
+
 /// If [targetType] is not an enum, return `null`.
 ///
 /// Otherwise, returns `true` if [targetType] is nullable OR if one of the
@@ -42,15 +45,88 @@ String? enumValueMapFromType(
 
   if (enumMap == null) return null;
 
+  return _renderEnumMap(
+    constMapName(targetType),
+    targetType.element!.name!,
+    enumMap,
+  );
+}
+
+/// Validates that [targetType] can be used as a JSON `Map` key and returns the
+/// map name and generated constant member to use for encoding/decoding keys.
+///
+/// Returns `null` if [targetType] is not an enum.
+///
+/// Throws [InvalidGenerationSourceError] if any enum constant encodes to `null`
+/// or if two enum constants encode to the same JSON key string.
+///
+/// When all encoded values are `String`, returns the standard enum map
+/// ([constMapName]) so no extra constant map is generated. When any encoded
+/// value is an `int`, returns a dedicated string-valued map
+/// ([constKeyMapName]).
+({String mapName, String memberContent, bool usesStringifiedKeyMap})?
+enumKeyMapInfo(DartType targetType, Element errorElement) {
+  final enumMap = _enumMap(targetType);
+  if (enumMap == null) return null;
+
+  final enumName = targetType.element!.name!;
+  final seenKeys = <String, FieldElement>{};
+  final stringMap = <FieldElement, String>{};
+  var hasInt = false;
+
+  for (final entry in enumMap.entries) {
+    final value = entry.value;
+    if (value == null) {
+      throw InvalidGenerationSourceError(
+        'Enum `$enumName` cannot be used as a `Map` key because '
+        '`$enumName.${entry.key.name}` encodes to `null`.',
+        element: errorElement,
+      );
+    }
+    if (value is int) {
+      hasInt = true;
+    }
+    final stringKey = value.toString();
+    final previous = seenKeys[stringKey];
+    if (previous != null) {
+      throw InvalidGenerationSourceError(
+        'Enum `$enumName` cannot be used as a `Map` key because '
+        '`$enumName.${previous.name}` and `$enumName.${entry.key.name}` '
+        'both encode to the JSON key ${jsonLiteralAsDart(stringKey)}.',
+        element: errorElement,
+      );
+    }
+    seenKeys[stringKey] = entry.key;
+    stringMap[entry.key] = stringKey;
+  }
+
+  if (!hasInt) {
+    final mapName = constMapName(targetType);
+    return (
+      mapName: mapName,
+      memberContent: _renderEnumMap(mapName, enumName, enumMap),
+      usesStringifiedKeyMap: false,
+    );
+  }
+
+  final keyMapName = constKeyMapName(targetType);
+  return (
+    mapName: keyMapName,
+    memberContent: _renderEnumMap(keyMapName, enumName, stringMap),
+    usesStringifiedKeyMap: true,
+  );
+}
+
+String _renderEnumMap(
+  String mapName,
+  String enumName,
+  Map<FieldElement, Object?> enumMap,
+) {
   final items = enumMap.entries
-      .map(
-        (e) =>
-            '  ${targetType.element!.name}.${e.key.name}: '
-            '${jsonLiteralAsDart(e.value)},',
-      )
+      .map((e) => '  $enumName.${e.key.name}: ${jsonLiteralAsDart(e.value)},')
       .join();
 
-  return 'const ${constMapName(targetType)} = {\n$items\n};';
+  return 'const $mapName = {\n$items\n};';
 }
 
 /// If [targetType] is an enum, returns the values used to encode its constants
