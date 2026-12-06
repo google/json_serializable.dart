@@ -87,6 +87,7 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
     }
 
     final nullEnumValue = enumValueForNull(targetType);
+    final needsCast = enumMapNeedsCast(targetType);
 
     final functionName =
         (targetType.isNullableType || defaultProvided || nullEnumValue != null)
@@ -104,11 +105,23 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
       functionName,
     ).call([refer(constMapName(targetType)), expr], namedArgs);
     if (!targetType.isNullableType && nullEnumValue != null) {
-      final withNullEnum = decoded.ifNullThen(refer(nullEnumValue));
+      var withNullEnum = decoded.ifNullThen(refer(nullEnumValue));
+      if (needsCast) {
+        withNullEnum = castExpression(
+          withNullEnum.parenthesized,
+          typeToCode(targetType),
+        );
+      }
       if (defaultProvided) {
         return DefaultContainer(expr, withNullEnum, checkKeyPresence: true);
       }
       return withNullEnum;
+    }
+    if (needsCast) {
+      return castExpression(
+        decoded,
+        typeToCode(targetType, forceNullable: defaultProvided),
+      );
     }
     return decoded;
   }
