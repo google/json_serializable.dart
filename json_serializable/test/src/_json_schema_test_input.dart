@@ -244,8 +244,12 @@ const _$JsonSchemaNullableNestedTestJsonSchema = {
         'type': ['string', 'null'],
       },
     },
+    'nullableValue': {
+      'enum': [null, 'known'],
+      'description': 'Already encodes `null`, so `null` is not added again',
+    },
   },
-  'required': ['inner', 'category', 'items', 'values'],
+  'required': ['inner', 'category', 'items', 'values', 'nullableValue'],
   r'$defs': {
     'InnerClass': {
       'type': 'object',
@@ -268,12 +272,72 @@ class JsonSchemaNullableNestedTest {
   final List<int?>? items;
   final Map<String, String?> values;
 
+  /// Already encodes `null`, so `null` is not added again
+  final JsonSchemaNullableValue? nullableValue;
+
   JsonSchemaNullableNestedTest(
     this.inner,
     this.category,
     this.items,
     this.values,
+    this.nullableValue,
   );
+}
+
+@ShouldGenerate(r'''
+const _$JsonSchemaDisallowNullValueTestJsonSchema = {
+  r'$schema': 'https://json-schema.org/draft/2020-12/schema',
+  'type': 'object',
+  'properties': {
+    'name': {'type': 'string'},
+    'inner': {r'$ref': r'#/$defs/InnerClass'},
+    'category': {
+      'enum': ['fruit', 'vegetable', 'grain'],
+    },
+    'items': {
+      'type': 'array',
+      'items': {
+        'type': ['integer', 'null'],
+      },
+      'description': 'Only the field rejects `null`, not its items',
+    },
+  },
+  r'$defs': {
+    'InnerClass': {
+      'type': 'object',
+      'properties': {
+        'value': {'type': 'integer'},
+      },
+      'required': ['value'],
+    },
+  },
+};
+''')
+@JsonSerializable(
+  createJsonSchema: true,
+  createFactory: false,
+  createToJson: false,
+)
+class JsonSchemaDisallowNullValueTest {
+  @JsonKey(disallowNullValue: true)
+  final String? name;
+
+  @JsonKey(disallowNullValue: true)
+  final InnerClass? inner;
+
+  @JsonKey(disallowNullValue: true)
+  final JsonSchemaCategory? category;
+
+  /// Only the field rejects `null`, not its items
+  @JsonKey(disallowNullValue: true)
+  final List<int?>? items;
+
+  JsonSchemaDisallowNullValueTest({
+    this.name,
+    this.inner,
+    this.category,
+    this.items,
+  });
 }
 
 @ShouldGenerate(r'''

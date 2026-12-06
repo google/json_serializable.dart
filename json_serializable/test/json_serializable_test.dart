@@ -243,6 +243,7 @@ const _expectedSchemaTests = {
   'JsonSchemaNestedTest',
   'JsonSchemaNonCollectionTest',
   'JsonSchemaNullableNestedTest',
+  'JsonSchemaDisallowNullValueTest',
   'JsonSchemaGetterTest',
   'JsonSchemaRecursiveListTest',
   'JsonSchemaRecursiveListIssue',
