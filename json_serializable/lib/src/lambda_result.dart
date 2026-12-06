@@ -65,7 +65,8 @@ Expression _cast(Expression expression, DartType targetType) {
 
   final nullableSuffix = targetType.isNullableType ? '?' : '';
 
-  if (coreIterableTypeChecker.isAssignableFromType(targetType)) {
+  if (targetType is InterfaceType &&
+      coreIterableTypeChecker.isAssignableFromType(targetType)) {
     final itemType = coreIterableGenericType(targetType);
     if (itemType.isLikeDynamic) {
       // TODO: https://github.com/dart-lang/tools/issues/1140 - using castExpression
@@ -74,7 +75,8 @@ Expression _cast(Expression expression, DartType targetType) {
     }
   }
 
-  if (coreMapTypeChecker.isAssignableFromType(targetType)) {
+  if (targetType is InterfaceType &&
+      coreMapTypeChecker.isAssignableFromType(targetType)) {
     final args = targetType.typeArgumentsOf(coreMapTypeChecker)!;
     assert(args.length == 2);
 

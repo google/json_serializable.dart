@@ -694,4 +694,215 @@ checkEquals(decoded.tagged, const TaggedId(99));
       expect(report.issues, isEmpty);
     },
   );
+
+  test(
+    'Issue #1508: generic @JsonKey fromJson/toJson and @JsonConverter',
+    () async {
+      final report = await verifyGeneratorBatch(
+        generator: JsonSerializableGenerator(),
+        imports: _sharedImports,
+        preamble: _sharedPreamble,
+        cases: const [
+          CodegenCase(
+            id: 'issue1508_generic_json_key_core',
+            elementName: 'Issue1508Model',
+            declarations: r'''
+class Box1508<T> {
+  final T value;
+  const Box1508(this.value);
+  factory Box1508.fromStr(String raw) => Box1508<T>(raw as T);
+}
+class Pair1508<K, V> {
+  final K key;
+  final V value;
+  const Pair1508(this.key, this.value);
+}
+Box1508<T> boxFrom<T>(Object? v) => Box1508<T>(v as T);
+Box1508<T> strBoxFrom<T>(String v) => Box1508<T>(v as T);
+Object? boxTo<T>(Box1508<T> b) => b.value;
+Object? optBoxTo<T>(Box1508<T>? b) => b?.value;
+Box1508<T> numFrom<T extends num>(num v) => Box1508<T>(v as T);
+num numTo<T extends num>(Box1508<T> b) => b.value;
+Box1508<T>? nullBoxFrom<T>(int? v) => v == null ? null : Box1508<T>(v as T);
+Pair1508<B, A> swapFrom<A, B>(List<Object?> l) => Pair1508(l[0] as B, l[1] as A);
+List<Object?> swapTo<A, B>(Pair1508<B, A> p) => [p.key, p.value];
+Pair1508<K, V> depPairFrom<K, V extends Iterable<K>>(List<Object?> l) =>
+    Pair1508(l[0] as K, (l[1] as List).cast<K>() as V);
+List<Object?> depPairTo<K, V extends Iterable<K>>(Pair1508<K, V> p) =>
+    [p.key, p.value.toList()];
+Box1508<T> fBoundFrom<T extends Comparable<T>>(String s) => Box1508<T>(s as T);
+List<Box1508<T>> nestedFrom<T>(List<Object?> l) =>
+    [for (final e in l) Box1508<T>(e as T)];
+List<Object?> nestedTo<T>(List<Box1508<T>> l) => [for (final e in l) e.value];
+List<T> listFrom<T>(List<Object?> l) => l.cast<T>();
+List<Object?> iterTo<T>(Iterable<T> l) => l.toList();
+(A, {B tag}) recFrom<A, B>(List<Object?> l) => (l[0] as A, tag: l[1] as B);
+List<Object?> recTo<A, B>((A, {B tag}) r) => [r.$1, r.tag];
+R Function(int) fnFrom<R>(R v) => (_) => v;
+R fnTo<R>(R Function(int) f) => f(0);
+Box1508<T> depFrom<T extends num, S extends Box1508<T>>(S input) => input;
+Box1508<T> neverBoxFrom<T>(T input) => Box1508<T>(input);
+T extractVal<T>(Box1508<T> b) => b.value;
+
+@JsonSerializable(checked: true)
+class Issue1508Model<V extends num, S> {
+  const Issue1508Model({
+    required this.genericBox, this.nullableBox, required this.concreteNum,
+    required this.boundedParam, this.defaulted = const Box1508<int>(99),
+    required this.ctorTearOff, required this.swapped, required this.interdep,
+    required this.fBounded, required this.nested, required this.subtyped,
+    required this.rec, required this.fn, required this.narrowedDep,
+    required this.includeIfNullFalse, this.neverBox,
+  });
+
+  @JsonKey(fromJson: boxFrom, toJson: boxTo) final Box1508<S> genericBox;
+  @JsonKey(fromJson: strBoxFrom, toJson: optBoxTo) final Box1508<S>? nullableBox;
+  @JsonKey(fromJson: numFrom, toJson: numTo) final Box1508<int> concreteNum;
+  @JsonKey(fromJson: numFrom, toJson: numTo) final Box1508<V> boundedParam;
+  @JsonKey(fromJson: nullBoxFrom, toJson: boxTo) final Box1508<int> defaulted;
+  @JsonKey(fromJson: Box1508.fromStr, toJson: boxTo) final Box1508<String> ctorTearOff;
+  @JsonKey(fromJson: swapFrom, toJson: swapTo) final Pair1508<S, V> swapped;
+  @JsonKey(fromJson: depPairFrom, toJson: depPairTo) final Pair1508<int, List<int>> interdep;
+  @JsonKey(fromJson: fBoundFrom, toJson: boxTo) final Box1508<String> fBounded;
+  @JsonKey(fromJson: nestedFrom, toJson: nestedTo) final List<Box1508<V>> nested;
+  @JsonKey(fromJson: listFrom, toJson: iterTo) final Iterable<int> subtyped;
+  @JsonKey(fromJson: recFrom, toJson: recTo) final (V, {String tag}) rec;
+  @JsonKey(fromJson: fnFrom, toJson: fnTo) final V Function(int) fn;
+  @JsonKey(fromJson: depFrom, toJson: boxTo) final Box1508<Object> narrowedDep;
+  @JsonKey(fromJson: boxFrom, toJson: extractVal, includeIfNull: false)
+  final Box1508<int?> includeIfNullFalse;
+  @JsonKey(fromJson: neverBoxFrom, toJson: optBoxTo) final Box1508<Never>? neverBox;
+
+  factory Issue1508Model.fromJson(Map<String, dynamic> json) =>
+      _$Issue1508ModelFromJson<V, S>(json);
+  Map<String, dynamic> toJson() => _$Issue1508ModelToJson(this);
+}
+''',
+            runtimeCheck: r'''
+final m = Issue1508Model<double, String>.fromJson({
+  'genericBox': 'hi', 'nullableBox': null, 'concreteNum': 7,
+  'boundedParam': 2.5, 'defaulted': null, 'ctorTearOff': 'raw',
+  'swapped': ['k', 3.5], 'interdep': [1, [1, 2]], 'fBounded': 'cmp',
+  'nested': [1.5], 'subtyped': [4, 5], 'rec': [6.5, 't'], 'fn': 8.5,
+  'narrowedDep': const Box1508<num>(10), 'includeIfNullFalse': null,
+  'neverBox': null,
+});
+checkEquals(m.genericBox.value, 'hi');
+check(m.nullableBox == null);
+checkEquals(m.defaulted.value, 99);
+checkEquals(m.fn(0), 8.5);
+checkEquals(m.narrowedDep.value, 10);
+checkEquals(m.toJson(), {
+  'genericBox': 'hi', 'nullableBox': null, 'concreteNum': 7,
+  'boundedParam': 2.5, 'defaulted': 99, 'ctorTearOff': 'raw',
+  'swapped': ['k', 3.5], 'interdep': [1, [1, 2]], 'fBounded': 'cmp',
+  'nested': [1.5], 'subtyped': [4, 5], 'rec': [6.5, 't'], 'fn': 8.5,
+  'narrowedDep': 10, 'neverBox': null,
+});
+''',
+          ),
+          CodegenCase(
+            id: 'issue1508_generic_json_converter_slug',
+            elementName: 'SlugHolder1508',
+            declarations: r'''
+sealed class Slug1508<T> { const Slug1508(); }
+class SlugStr1508 extends Slug1508<String> { const SlugStr1508(); }
+class SlugConv1508<T> extends JsonConverter<Slug1508<T>, String> {
+  const SlugConv1508();
+  @override String toJson(Slug1508<T> o) => 'str';
+  @override Slug1508<T> fromJson(String j) => const SlugStr1508() as Slug1508<T>;
+}
+enum EnumSlug1508<T> { asd<String>(), lol<int>() }
+class EnumSlugConv1508<T> extends JsonConverter<EnumSlug1508<T>, String> {
+  const EnumSlugConv1508();
+  @override String toJson(EnumSlug1508<T> o) => 'custom:${o.name}';
+  @override EnumSlug1508<T> fromJson(String j) =>
+      EnumSlug1508.asd as EnumSlug1508<T>;
+}
+@JsonSerializable()
+class SlugHolder1508<T> {
+  const SlugHolder1508({required this.slug, required this.enumSlug});
+  // ignore: inference_failure_on_instance_creation
+  @SlugConv1508() final Slug1508<T> slug;
+  // ignore: inference_failure_on_instance_creation
+  @EnumSlugConv1508() final EnumSlug1508<T> enumSlug;
+  factory SlugHolder1508.fromJson(Map<String, dynamic> json) =>
+      _$SlugHolder1508FromJson<T>(json);
+  Map<String, dynamic> toJson() => _$SlugHolder1508ToJson(this);
+}
+''',
+            runtimeCheck: r'''
+final h = SlugHolder1508<String>.fromJson({
+  'slug': 'str', 'enumSlug': 'custom:asd',
+});
+check(h.slug is SlugStr1508);
+checkEquals(h.enumSlug, EnumSlug1508.asd);
+checkEquals(h.toJson(), {'slug': 'str', 'enumSlug': 'custom:asd'});
+''',
+          ),
+          CodegenCase(
+            id: 'issue1508_neg_f_bound',
+            elementName: 'NegFBound1508',
+            declarations: r'''
+class FBox<T> {}
+FBox<T> fFrom<T extends Comparable<T>>(String s) => FBox<T>();
+@JsonSerializable(createToJson: false)
+class NegFBound1508 {
+  @JsonKey(fromJson: fFrom) final FBox<Object> box;
+  NegFBound1508(this.box);
+}
+''',
+            expectedError: 'does not satisfy bound `Comparable<Object>`',
+          ),
+          CodegenCase(
+            id: 'issue1508_neg_interdep_bound',
+            elementName: 'NegInterdep1508',
+            declarations: r'''
+class IPair<K, V> {}
+IPair<K, V> iFrom<K, V extends Iterable<K>>(Object? x) => IPair<K, V>();
+@JsonSerializable(createToJson: false)
+class NegInterdep1508 {
+  @JsonKey(fromJson: iFrom) final IPair<int, List<String>> pair;
+  NegInterdep1508(this.pair);
+}
+''',
+            expectedError: 'does not satisfy bound `Iterable<int>`',
+          ),
+          CodegenCase(
+            id: 'issue1508_neg_fn_type_bound_and_cycle',
+            elementName: 'NegFnBound1508',
+            declarations: r'''
+class CBox<T> {}
+CBox<int> cycFrom<A extends B Function(), B extends A Function()>(String s) =>
+    CBox<int>();
+@JsonSerializable(createToJson: false)
+class NegFnBound1508 {
+  @JsonKey(fromJson: cycFrom) final CBox<int> field;
+  NegFnBound1508(this.field);
+}
+''',
+            expectedError:
+                'could not infer a valid type argument for type parameter `A`',
+          ),
+          CodegenCase(
+            id: 'issue1508_neg_generic_fn_binder_escape',
+            elementName: 'NegBinderEscape1508',
+            declarations: r'''
+T Function<X>(X) escFrom<T>(T input) => <X>(X x) => input;
+@JsonSerializable(createToJson: false)
+class NegBinderEscape1508 {
+  @JsonKey(fromJson: escFrom) final Y Function<Y>(Y) field;
+  NegBinderEscape1508(this.field);
+}
+''',
+            expectedError:
+                'is not compatible with field type `Y Function<Y>(Y)`',
+          ),
+        ],
+      );
+
+      expect(report.passedCases, report.totalCases);
+      expect(report.issues, isEmpty);
+    },
+  );
 }
