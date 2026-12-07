@@ -155,18 +155,20 @@ class JsonHelper extends TypeHelper<TypeHelperContextWithConfig> {
   }
 }
 
+typedef _HelperParam = ({
+  TypeParameterType typeParam,
+  bool isNullableObjectParam,
+  bool nullableReturn,
+});
+
 List<Expression> _helperParams(
   Expression? Function(DartType, Expression) execute,
-  ({TypeParameterType typeParam, bool isNullableObjectParam}) Function(
-    FormalParameterElement,
-    Element,
-  )
-  paramMapper,
+  _HelperParam Function(FormalParameterElement, Element) paramMapper,
   InterfaceType type,
   Iterable<FormalParameterElement> positionalParams,
   Element targetElement,
 ) {
-  final rest = <({TypeParameterType typeParam, bool isNullableObjectParam})>[];
+  final rest = <_HelperParam>[];
   for (var param in positionalParams) {
     rest.add(paramMapper(param, targetElement));
   }
@@ -184,12 +186,15 @@ List<Expression> _helperParams(
 
     // TODO: throw here if `typeParamIndex` is -1 ?
     final typeArg = type.typeArguments[typeParamIndex];
-    final body = execute(
+    var body = execute(
       typeArg,
       helperArg.isNullableObjectParam
           ? nullableObjectReference(_helperLambdaParam)
           : refer(_helperLambdaParam),
     )!;
+    if (helperArg.nullableReturn) {
+      body = withoutUnnecessaryNullCheck(body);
+    }
     args.add(
       Method(
         (m) => m
@@ -205,7 +210,7 @@ List<Expression> _helperParams(
   return args;
 }
 
-({TypeParameterType typeParam, bool isNullableObjectParam}) _decodeHelper(
+_HelperParam _decodeHelper(
   FormalParameterElement param,
   Element targetElement,
 ) {
@@ -229,6 +234,7 @@ List<Expression> _helperParams(
         return (
           typeParam: funcReturnType as TypeParameterType,
           isNullableObjectParam: isNullableObjectParam,
+          nullableReturn: false,
         );
       }
     }
@@ -244,7 +250,7 @@ List<Expression> _helperParams(
   );
 }
 
-({TypeParameterType typeParam, bool isNullableObjectParam}) _encodeHelper(
+_HelperParam _encodeHelper(
   FormalParameterElement param,
   Element targetElement,
 ) {
@@ -260,7 +266,11 @@ List<Expression> _helperParams(
         (targetElement.enclosingElement is! InterfaceElement ||
             (targetElement.enclosingElement as InterfaceElement).typeParameters
                 .contains(funcParamType.element))) {
-      return (typeParam: funcParamType, isNullableObjectParam: false);
+      return (
+        typeParam: funcParamType,
+        isNullableObjectParam: false,
+        nullableReturn: type.returnType.isNullableType,
+      );
     }
   }
 
