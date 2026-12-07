@@ -184,7 +184,7 @@ SchemaEnumExample _$SchemaEnumExampleFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$SchemaEnumExampleToJson(SchemaEnumExample instance) =>
     <String, dynamic>{
-      'season': _$SeasonEnumMap[instance.season]!,
+      'season': _$SeasonEnumMap[instance.season],
       'seasons': instance.seasons.map((e) => _$SeasonEnumMap[e]!).toList(),
     };
 

@@ -188,7 +188,9 @@ mixin EncodeHelper implements HelperCore {
 
   Expression _serializeField(FieldElement field, Expression accessExpression) {
     try {
-      return getHelperContext(field).serialize(field.type, accessExpression)!;
+      return withoutUnnecessaryNullCheck(
+        getHelperContext(field).serialize(field.type, accessExpression)!,
+      );
     } on UnsupportedTypeError catch (e) // ignore: avoid_catching_errors
     {
       throw createInvalidGenerationError('toJson', field, e);
@@ -201,7 +203,9 @@ mixin EncodeHelper implements HelperCore {
   ) {
     try {
       final type = field.type.promoteNonNullable();
-      return getHelperContext(field).serialize(type, accessExpression)!;
+      return withoutUnnecessaryNullCheck(
+        getHelperContext(field).serialize(type, accessExpression)!,
+      );
     } on UnsupportedTypeError catch (e) // ignore: avoid_catching_errors
     {
       throw createInvalidGenerationError('toJson', field, e);
