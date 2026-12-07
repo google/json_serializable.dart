@@ -201,6 +201,10 @@ class JsonSchemaNonCollectionTest {
 }
 
 @ShouldGenerate(r'''
+JsonSchemaGetterTest _$JsonSchemaGetterTestFromJson(
+  Map<String, dynamic> json,
+) => JsonSchemaGetterTest(json['renamed_name'] as String);
+
 const _$JsonSchemaGetterTestJsonSchema = {
   r'$schema': 'https://json-schema.org/draft/2020-12/schema',
   'type': 'object',
@@ -210,11 +214,7 @@ const _$JsonSchemaGetterTestJsonSchema = {
   'required': ['renamed_name'],
 };
 ''')
-@JsonSerializable(
-  createJsonSchema: true,
-  createFactory: false,
-  createToJson: false,
-)
+@JsonSerializable(createJsonSchema: true, createToJson: false)
 class JsonSchemaGetterTest {
   @JsonKey(name: 'renamed_name')
   final String name;

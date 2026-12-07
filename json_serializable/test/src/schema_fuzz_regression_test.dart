@@ -344,6 +344,46 @@ if (props.keys.length != expectedKeys.length ||
 }
 ''',
   ),
+  CodegenCase(
+    id: 'issue1334_schema_only_create_factory_false_to_json_false',
+    elementName: 'SchemaOnlyCase',
+    declarations: r'''
+@JsonSerializable(
+  createFactory: false,
+  createToJson: false,
+  createJsonSchema: true,
+)
+class SchemaOnlyCase {
+  final int finalNonCtor = 1;
+  int get computed => 2;
+  int writable = 3;
+
+  @JsonKey(includeFromJson: false)
+  final int omittedFinal = 4;
+
+  @JsonKey(includeFromJson: false, includeToJson: true)
+  final int explicitFinal = 5;
+
+  // ignore: unused_field
+  final int _privateField = 6;
+
+  static Map<String, Object?> get schema => _$SchemaOnlyCaseJsonSchema;
+}
+''',
+    runtimeCheck: r'''
+final props = SchemaOnlyCase.schema['properties'] as Map;
+final expectedKeys = <String>{
+  'finalNonCtor',
+  'computed',
+  'writable',
+  'explicitFinal',
+};
+if (props.keys.length != expectedKeys.length ||
+    !props.keys.every(expectedKeys.contains)) {
+  throw StateError('Unexpected schema-only properties: ${props.keys}');
+}
+''',
+  ),
 ];
 
 void main() {

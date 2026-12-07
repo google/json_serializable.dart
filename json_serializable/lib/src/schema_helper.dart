@@ -73,9 +73,9 @@ Iterable<_PropertyInfo> _propertiesFor(
       return false;
     }
 
-    // Without a factory, `toJson` does not prune non-constructor getters or
-    // final fields.
-    if (!config.createFactory && config.createToJson) {
+    // Without a factory, non-constructor getters and final fields are not
+    // pruned.
+    if (!config.createFactory) {
       return true;
     }
 
