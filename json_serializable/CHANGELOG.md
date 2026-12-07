@@ -24,6 +24,11 @@
   `genericArgumentFactories` callbacks) while keeping `!` where needed for
   non-nullable type inference.
   ([#1515](https://github.com/google/json_serializable.dart/issues/1515))
+- Support prefixed `package:json_annotation/json_annotation.dart` imports
+  (including prefixed re-exports) when emitting `$checkedCreate`, `$checkKeys`,
+  `$enumDecode`, `$enumDecodeNullable`, and `JsonKey.nullForUndefinedEnumValue`.
+  ([#1115](https://github.com/google/json_serializable.dart/issues/1115),
+  [#1199](https://github.com/google/json_serializable.dart/issues/1199))
 
 ## 6.15.2
 

@@ -33,14 +33,15 @@ class DefaultContainer extends Expression {
     if (value is DefaultContainer) {
       final exprStr = toCodeString(value.expression).trim();
       final indexMatch = RegExp(
-        r'^json\s*\[\s*(.*?)\s*\]$',
+        r'^(\$?json)\s*\[\s*(.*?)\s*\]$',
         dotAll: true,
       ).firstMatch(exprStr);
       if (value.checkKeyPresence &&
           defaultValue != null &&
           indexMatch != null) {
-        final keyExpr = indexMatch.group(1)!;
-        return refer('json')
+        final mapVar = indexMatch.group(1)!;
+        final keyExpr = indexMatch.group(2)!;
+        return refer(mapVar)
             .property('containsKey')
             .call([CodeExpression(Code(keyExpr))])
             .conditional(

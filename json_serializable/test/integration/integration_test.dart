@@ -15,6 +15,7 @@ import 'json_enum_example.dart';
 import 'json_keys_example.dart' as js_keys;
 import 'json_test_common.dart' show Category, Platform, StatusCode;
 import 'json_test_example.dart';
+import 'prefixed_json_annotation_example.dart';
 import 'schema_example.dart';
 
 Matcher _throwsArgumentError(Object matcher) =>
@@ -582,5 +583,81 @@ void main() {
       ComprehensiveNested.schema,
     )..remove(r'$schema');
     expect(nestedSchemaFromExample, standaloneSchema);
+  });
+
+  group('prefixed json_annotation imports', () {
+    test('PrefixedCheckedModel round-trip and validation', () {
+      final model = PrefixedCheckedModel.fromJson({
+        'name': 'alpha',
+        'status': 'active',
+        'unknownAsNullStatus': 'not_defined',
+        'enumList': ['active', 'unknown', null],
+        'mutableNote': 'note',
+      });
+      expect(model.name, 'alpha');
+      expect(model.status, PrefixedStatus.active);
+      expect(model.unknownAsNullStatus, isNull);
+      expect(model.enumList, [PrefixedStatus.active, null, null]);
+      expect(model.mutableNote, 'note');
+      expect(model.toJson(), {
+        'name': 'alpha',
+        'status': 'active',
+        'unknownAsNullStatus': null,
+        'enumList': ['active', null, null],
+        'mutableNote': 'note',
+      });
+
+      Matcher checkedWith<T>() => throwsA(
+        isA<CheckedFromJsonException>().having(
+          (e) => e.innerError,
+          'innerError',
+          isA<T>(),
+        ),
+      );
+      expect(
+        () => PrefixedCheckedModel.fromJson({'status': 'active'}),
+        checkedWith<MissingRequiredKeysException>(),
+      );
+      expect(
+        () => PrefixedCheckedModel.fromJson({'name': null, 'status': 'active'}),
+        checkedWith<DisallowedNullValueException>(),
+      );
+      expect(
+        () => PrefixedCheckedModel.fromJson({
+          'name': 'alpha',
+          'status': 'active',
+          'extra': 1,
+        }),
+        checkedWith<UnrecognizedKeysException>(),
+      );
+    });
+
+    test('PrefixedUncheckedModel round-trip and validation', () {
+      final model = PrefixedUncheckedModel.fromJson({
+        'name': 'beta',
+        'status': 'paused',
+        'unknownAsNullStatus': 'bogus',
+      });
+      expect(model.name, 'beta');
+      expect(model.status, PrefixedStatus.paused);
+      expect(model.unknownAsNullStatus, isNull);
+      expect(
+        () => PrefixedUncheckedModel.fromJson({'status': 'paused'}),
+        throwsA(isA<MissingRequiredKeysException>()),
+      );
+      expect(
+        () =>
+            PrefixedUncheckedModel.fromJson({'name': null, 'status': 'paused'}),
+        throwsA(isA<DisallowedNullValueException>()),
+      );
+      expect(
+        () => PrefixedUncheckedModel.fromJson({
+          'name': 'beta',
+          'status': 'paused',
+          'extra': true,
+        }),
+        throwsA(isA<UnrecognizedKeysException>()),
+      );
+    });
   });
 }

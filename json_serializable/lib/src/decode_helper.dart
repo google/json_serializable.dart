@@ -30,6 +30,13 @@ mixin DecodeHelper implements HelperCore {
   }) {
     assert(config.createFactory);
 
+    final jsonParam =
+        jsonAnnotationRuntimeSymbols.any(
+          (symbol) => jsonAnnotationPrefix(element.library, symbol) == 'json',
+        )
+        ? r'$json'
+        : 'json';
+
     Expression? lambdaExpr;
     final fromJsonLines = <Code>[];
 
@@ -39,6 +46,7 @@ mixin DecodeHelper implements HelperCore {
     }) => _deserializeForField(
       accessibleFields[paramOrFieldName]!,
       ctorParam: ctorParam,
+      jsonParam: jsonParam,
     );
 
     final data = _writeConstructorInvocation(
@@ -65,6 +73,7 @@ mixin DecodeHelper implements HelperCore {
         (fe) => data.usedCtorParamsAndFields.contains(fe.name),
       ),
       explicitToJsonFields: explicitToJsonFields,
+      jsonParam: jsonParam,
     ).toList();
 
     if (config.checked) {
@@ -88,6 +97,7 @@ mixin DecodeHelper implements HelperCore {
               final deserializeCall = _deserializeForField(
                 fieldValue,
                 checkedProperty: true,
+                jsonParam: jsonParam,
               );
 
               return refer(r'$checkedConvert')
@@ -116,26 +126,31 @@ mixin DecodeHelper implements HelperCore {
           ..statements.add(refer('val').returned.statement),
       );
 
-      final checkedCreateCall = refer(r'$checkedCreate').call(
-        [
-          escapedStringLiteral(element.name!),
-          refer('json'),
-          Method(
-            (m) => m
-              ..requiredParameters.add(
-                Parameter((p) => p..name = r'$checkedConvert'),
-              )
-              ..body = closureBody,
-          ).closure,
-        ],
-        {
-          if (fieldKeyMap.isNotEmpty)
-            'fieldKeyMap': literalConstMap({
-              for (final MapEntry(:key, :value) in fieldKeyMap.entries)
-                escapedStringLiteral(key): escapedStringLiteral(value),
-            }),
-        },
-      );
+      final checkedCreateCall =
+          referJsonAnnotation(
+            element.library,
+            r'$checkedCreate',
+            element: element,
+          ).call(
+            [
+              escapedStringLiteral(element.name!),
+              refer(jsonParam),
+              Method(
+                (m) => m
+                  ..requiredParameters.add(
+                    Parameter((p) => p..name = r'$checkedConvert'),
+                  )
+                  ..body = closureBody,
+              ).closure,
+            ],
+            {
+              if (fieldKeyMap.isNotEmpty)
+                'fieldKeyMap': literalConstMap({
+                  for (final MapEntry(:key, :value) in fieldKeyMap.entries)
+                    escapedStringLiteral(key): escapedStringLiteral(value),
+                }),
+            },
+          );
 
       lambdaExpr = checkedCreateCall;
     } else {
@@ -177,7 +192,7 @@ mixin DecodeHelper implements HelperCore {
         ..requiredParameters.add(
           Parameter(
             (p) => p
-              ..name = 'json'
+              ..name = jsonParam
               ..type = refer(config.anyMap ? 'Map' : 'Map<String, dynamic>'),
           ),
         );
@@ -212,6 +227,7 @@ mixin DecodeHelper implements HelperCore {
   Iterable<Code> _checkKeys(
     Iterable<FieldElement> accessibleFields, {
     Iterable<FieldElement> explicitToJsonFields = const [],
+    required String jsonParam,
   }) sync* {
     final args = <String, Expression>{};
 
@@ -242,7 +258,11 @@ mixin DecodeHelper implements HelperCore {
     }
 
     if (args.isNotEmpty) {
-      yield refer(r'$checkKeys').call([refer('json')], args).statement;
+      yield referJsonAnnotation(
+        element.library,
+        r'$checkKeys',
+        element: element,
+      ).call([refer(jsonParam)], args).statement;
     }
   }
 
@@ -252,6 +272,7 @@ mixin DecodeHelper implements HelperCore {
     FieldElement field, {
     FormalParameterElement? ctorParam,
     bool checkedProperty = false,
+    required String jsonParam,
   }) {
     final jsonKeyName = CodeExpression(Code(safeNameAccess(field)));
     final targetType = ctorParam?.type ?? field.type;
@@ -283,7 +304,7 @@ mixin DecodeHelper implements HelperCore {
         if (patchTriState) {
           validateExplicitJsonNullDeserialize(field, contextHelper, targetType);
           value = wrapPatchTriStateCheckedConvert(
-            mapExpression: refer('json'),
+            mapExpression: refer(jsonParam),
             jsonKeyName: jsonKeyName,
             absentExpression: literalNull,
             presentExpression: deserialize(refer('v'), patchPresentValue: true),
@@ -312,8 +333,8 @@ mixin DecodeHelper implements HelperCore {
         );
 
         final jsonValueExpression = readValueFunc == null
-            ? refer('json').index(jsonKeyName)
-            : refer(readValueFunc).call([refer('json'), jsonKeyName]);
+            ? refer(jsonParam).index(jsonKeyName)
+            : refer(readValueFunc).call([refer(jsonParam), jsonKeyName]);
 
         final deserializeValue = deserialize(
           jsonValueExpression,
@@ -323,7 +344,7 @@ mixin DecodeHelper implements HelperCore {
         if (patchTriState) {
           validateExplicitJsonNullDeserialize(field, contextHelper, targetType);
           value = wrapPatchTriStateFromJson(
-            mapExpression: refer('json'),
+            mapExpression: refer(jsonParam),
             jsonKeyName: jsonKeyName,
             absentExpression: literalNull,
             presentExpression: deserializeValue,
