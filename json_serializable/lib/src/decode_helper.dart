@@ -127,7 +127,11 @@ mixin DecodeHelper implements HelperCore {
       );
 
       final checkedCreateCall =
-          referJsonAnnotation(element.library, r'$checkedCreate').call(
+          referJsonAnnotation(
+            element.library,
+            r'$checkedCreate',
+            element: element,
+          ).call(
             [
               escapedStringLiteral(element.name!),
               refer(jsonParam),
@@ -257,6 +261,7 @@ mixin DecodeHelper implements HelperCore {
       yield referJsonAnnotation(
         element.library,
         r'$checkKeys',
+        element: element,
       ).call([refer(jsonParam)], args).statement;
     }
   }

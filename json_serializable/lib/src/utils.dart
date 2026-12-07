@@ -504,8 +504,7 @@ const jsonAnnotationRuntimeSymbols = [
   'JsonKey',
 ];
 
-const _generatedLocalNames = {
-  'json',
+const _unsupportedPrefixNames = {
   'val',
   'v',
   'e',
@@ -527,7 +526,8 @@ String? jsonAnnotationPrefix(LibraryElement library, String symbolName) {
     return null;
   }
 
-  String? fallbackPrefix;
+  String? jsonFallback;
+  String? unsupportedFallback;
   for (final prefix in fragment.prefixes) {
     final prefixName = prefix.name;
     if (prefixName == null || prefixName.isEmpty) continue;
@@ -537,19 +537,35 @@ String? jsonAnnotationPrefix(LibraryElement library, String symbolName) {
       prefix.scope.lookup(symbolName).getter,
       symbolName,
     )) {
-      if (!_generatedLocalNames.contains(prefixName)) {
+      if (prefixName == 'json') {
+        jsonFallback = prefixName;
+      } else if (_unsupportedPrefixNames.contains(prefixName)) {
+        unsupportedFallback ??= prefixName;
+      } else {
         return prefixName;
       }
-      fallbackPrefix ??= prefixName;
     }
   }
-  return fallbackPrefix;
+  return jsonFallback ?? unsupportedFallback;
 }
 
 /// Returns a `code_builder` [Expression] referencing [symbolName] from
 /// `package:json_annotation` in [library], prefixed if required.
-Expression referJsonAnnotation(LibraryElement library, String symbolName) {
+Expression referJsonAnnotation(
+  LibraryElement library,
+  String symbolName, {
+  Element? element,
+}) {
   final prefix = jsonAnnotationPrefix(library, symbolName);
+  if (prefix != null && _unsupportedPrefixNames.contains(prefix)) {
+    throw InvalidGenerationSourceError(
+      'Cannot reference `$symbolName` from `package:json_annotation` through '
+      'import prefix `$prefix` because `$prefix` collides with a generated '
+      'local variable name. Use a different import prefix or import '
+      '`package:json_annotation/json_annotation.dart` without a prefix.',
+      element: element ?? library,
+    );
+  }
   return prefix == null
       ? refer(symbolName)
       : refer(prefix).property(symbolName);

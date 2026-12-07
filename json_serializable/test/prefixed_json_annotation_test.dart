@@ -318,7 +318,68 @@ class Model {
     });
     expect(output, contains(r'ja.$checkedCreate('));
     expect(output, contains('Map<String, dynamic> json'));
+
+    // Prefer `as json` (renamed to `$json`) over an unsupported colliding
+    // prefix when both are present.
+    await _verifyChecked(
+      id: 'prefer_json_over_colliding_prefix',
+      imports: const ["import '$_pkg' as v;", "import '$_pkg' as json;"],
+      ann: 'v',
+      keyAnn: 'v',
+    );
   });
+
+  test(
+    'rejects colliding non-json prefixes when runtime symbols are emitted',
+    () async {
+      for (final prefix in const [
+        'val',
+        'v',
+        'e',
+        'k',
+        'value',
+        r'$checkedConvert',
+        r'$jsonValue',
+      ]) {
+        final report = await verifyGeneratorBatch(
+          generator: JsonSerializableGenerator(),
+          imports: ["import '$_pkg' as $prefix;"],
+          preamble: 'enum Color { red, blue }\n',
+          cases: [
+            CodegenCase(
+              id: 'reject_prefix_${prefix.replaceAll(r'$', 'dollar_')}',
+              elementName: 'Model',
+              declarations: _checkedModel(ann: prefix),
+              expectedError:
+                  'through import prefix `$prefix` because `$prefix` collides '
+                  'with a generated local variable name.',
+            ),
+            CodegenCase(
+              id: 'allow_plain_class_${prefix.replaceAll(r'$', 'dollar_')}',
+              elementName: 'Plain',
+              declarations:
+                  '''
+@$prefix.JsonSerializable()
+class Plain {
+  Plain(this.a);
+  factory Plain.fromJson(Map<String, dynamic> json) => _\$PlainFromJson(json);
+  final int a;
+  Map<String, dynamic> toJson() => _\$PlainToJson(this);
+}
+''',
+              runtimeCheck: r'''
+if (Plain.fromJson({'a': 7}).a != 7) {
+  throw StateError('Unexpected decode');
+}
+''',
+            ),
+          ],
+        );
+        expect(report.issues, isEmpty, reason: 'prefix: $prefix');
+        expect(report.passedCases, 2, reason: 'prefix: $prefix');
+      }
+    },
+  );
 
   test('skips deferred, wildcard, shadowed, and ambiguous prefixes', () async {
     await _verifyChecked(
