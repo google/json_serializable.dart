@@ -279,14 +279,15 @@ mixin DecodeHelper implements HelperCore {
     Expression value;
     try {
       if (config.checked) {
-        final deserializeV = deserialize(refer('v'));
+        final v = nullableObjectReference('v');
+        final deserializeV = deserialize(v);
         if (patchTriState) {
           validateExplicitJsonNullDeserialize(field, contextHelper, targetType);
           value = wrapPatchTriStateCheckedConvert(
             mapExpression: refer('json'),
             jsonKeyName: jsonKeyName,
             absentExpression: literalNull,
-            presentExpression: deserialize(refer('v'), patchPresentValue: true),
+            presentExpression: deserialize(v, patchPresentValue: true),
           );
         } else {
           value = deserializeV;

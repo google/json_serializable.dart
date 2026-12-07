@@ -24,6 +24,11 @@
   `genericArgumentFactories` callbacks) while keeping `!` where needed for
   non-nullable type inference.
   ([#1515](https://github.com/google/json_serializable.dart/issues/1515))
+- Omit unnecessary `as Object` and `as Object?` casts in generated `fromJson`
+  code when decoding local `Object?` parameters (such as in `checked: true`
+  factories and `genericArgumentFactories` helpers) after a `null` check or
+  with a default value.
+  ([#945](https://github.com/google/json_serializable.dart/issues/945))
 
 ## 6.15.2
 

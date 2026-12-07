@@ -322,6 +322,67 @@ String toCodeString(Object? obj) {
 Expression escapedStringLiteral(String value) =>
     CodeExpression(Code(escapeDartString(value)));
 
+/// Key used in [Zone] values to track [_NullableObjectVar] instances promoted
+/// to non-nullable `Object` inside the non-null branch of an explicit
+/// `x == null ? ... : ...` conditional.
+final _promotedNonNullKey = Object();
+
+/// Returns a reference to a local variable or closure parameter whose static
+/// type is `Object?`.
+///
+/// Each call returns a distinct instance so nested lambdas that reuse the same
+/// parameter name (shadowing) do not inherit an outer variable's promotion.
+Expression nullableObjectReference(String name) => _NullableObjectVar(name);
+
+/// Returns `<expression> == null ? <ifNull> : <ifNotNull>`, marking
+/// [expression] as promoted to non-nullable `Object` inside [ifNotNull] when
+/// [expression] is a local `Object?` variable created with
+/// [nullableObjectReference].
+Expression nullCheckConditional(
+  Expression expression,
+  Expression ifNull,
+  Expression ifNotNull,
+) => expression
+    .equalTo(literalNull)
+    .conditional(
+      ifNull,
+      expression is _NullableObjectVar
+          ? _PromotedNonNull(expression, ifNotNull)
+          : ifNotNull,
+    );
+
+class _NullableObjectVar extends Expression {
+  final String name;
+
+  // Non-const so distinct bindings with the same name never canonicalize to
+  // the same object identity.
+  _NullableObjectVar(this.name);
+
+  @override
+  R accept<R>(ExpressionVisitor<R> visitor, [R? context]) =>
+      refer(name).accept(visitor, context);
+}
+
+class _PromotedNonNull extends Expression {
+  final _NullableObjectVar variable;
+  final Expression body;
+
+  const _PromotedNonNull(this.variable, this.body);
+
+  @override
+  R accept<R>(ExpressionVisitor<R> visitor, [R? context]) {
+    final existing =
+        Zone.current[_promotedNonNullKey] as Set<_NullableObjectVar>?;
+    final promoted = Set<_NullableObjectVar>.identity()
+      ..addAll(existing ?? const {})
+      ..add(variable);
+    return runZoned(
+      () => body.accept(visitor, context),
+      zoneValues: {_promotedNonNullKey: promoted},
+    );
+  }
+}
+
 /// Wraps [expression] with a trailing `!` by default (needed when non-nullable
 /// type inference or a non-nullable context requires it, such as `Iterable.map`
 /// or `Map.map`), while allowing nullable contexts to omit the `!` via
@@ -360,15 +421,22 @@ class _CastExpression extends Expression {
 
   const _CastExpression(this.expression, this.typeCode);
 
-  Expression get _unparenthesized =>
-      CodeExpression(Code('${toCodeString(expression)} as $typeCode'));
+  bool get _isRedundantObjectCast {
+    if (expression is! _NullableObjectVar || typeCode != 'Object') {
+      return false;
+    }
+    final promoted =
+        Zone.current[_promotedNonNullKey] as Set<_NullableObjectVar>?;
+    return promoted?.contains(expression) ?? false;
+  }
 
   @override
   R accept<R>(ExpressionVisitor<R> visitor, [R? context]) =>
-      _unparenthesized.accept(visitor, context);
-
-  @override
-  ParenthesizedExpression get parenthesized => _unparenthesized.parenthesized;
+      _isRedundantObjectCast
+      ? expression.accept(visitor, context)
+      : CodeExpression(
+          Code('${toCodeString(expression)} as $typeCode'),
+        ).accept(visitor, context);
 
   @override
   Expression property(String name) => parenthesized.property(name);
@@ -443,6 +511,9 @@ Expression? defaultDecodeLogic(
   bool defaultProvided = false,
 }) {
   if (targetType.isDartCoreObject && !targetType.isNullableType) {
+    if (defaultProvided && expression is _NullableObjectVar) {
+      return expression;
+    }
     final question = defaultProvided ? '?' : '';
     // TODO: https://github.com/dart-lang/tools/issues/1140 - using castExpression
     // for unparenthesized argument cast.

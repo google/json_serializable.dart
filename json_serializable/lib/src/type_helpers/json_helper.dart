@@ -155,7 +155,11 @@ class JsonHelper extends TypeHelper<TypeHelperContextWithConfig> {
   }
 }
 
-typedef _HelperParam = ({TypeParameterType typeParam, bool nullableReturn});
+typedef _HelperParam = ({
+  TypeParameterType typeParam,
+  bool isNullableObjectParam,
+  bool nullableReturn,
+});
 
 List<Expression> _helperParams(
   Expression? Function(DartType, Expression) execute,
@@ -182,7 +186,12 @@ List<Expression> _helperParams(
 
     // TODO: throw here if `typeParamIndex` is -1 ?
     final typeArg = type.typeArguments[typeParamIndex];
-    var body = execute(typeArg, refer(_helperLambdaParam))!;
+    var body = execute(
+      typeArg,
+      helperArg.isNullableObjectParam
+          ? nullableObjectReference(_helperLambdaParam)
+          : refer(_helperLambdaParam),
+    )!;
     if (helperArg.nullableReturn) {
       body = withoutUnnecessaryNullCheck(body);
     }
@@ -214,15 +223,17 @@ _HelperParam _decodeHelper(
 
     if (param.name == fromJsonForName(funcReturnType.element!.name!)) {
       final funcParamType = type.normalParameterTypes.single;
+      final isNullableObjectParam =
+          funcParamType.isDartCoreObject && funcParamType.isNullableType;
 
-      if (((funcParamType.isDartCoreObject && funcParamType.isNullableType) ||
-              funcParamType is DynamicType) &&
+      if ((isNullableObjectParam || funcParamType is DynamicType) &&
           (targetElement.enclosingElement is! InterfaceElement ||
               (targetElement.enclosingElement as InterfaceElement)
                   .typeParameters
                   .contains(funcReturnType.element))) {
         return (
           typeParam: funcReturnType as TypeParameterType,
+          isNullableObjectParam: isNullableObjectParam,
           nullableReturn: false,
         );
       }
@@ -257,6 +268,7 @@ _HelperParam _encodeHelper(
                 .contains(funcParamType.element))) {
       return (
         typeParam: funcParamType,
+        isNullableObjectParam: false,
         nullableReturn: type.returnType.isNullableType,
       );
     }
