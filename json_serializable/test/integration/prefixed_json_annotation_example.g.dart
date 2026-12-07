@@ -58,7 +58,7 @@ Map<String, dynamic> _$PrefixedCheckedModelToJson(
   PrefixedCheckedModel instance,
 ) => <String, dynamic>{
   'name': instance.name,
-  'status': _$PrefixedStatusEnumMap[instance.status]!,
+  'status': _$PrefixedStatusEnumMap[instance.status],
   'unknownAsNullStatus': _$PrefixedStatusEnumMap[instance.unknownAsNullStatus],
   'enumList': instance.enumList
       ?.map((e) => _$PrefixedStatusEnumMap[e])
@@ -95,6 +95,6 @@ Map<String, dynamic> _$PrefixedUncheckedModelToJson(
   PrefixedUncheckedModel instance,
 ) => <String, dynamic>{
   'name': instance.name,
-  'status': _$PrefixedStatusEnumMap[instance.status]!,
+  'status': _$PrefixedStatusEnumMap[instance.status],
   'unknownAsNullStatus': _$PrefixedStatusEnumMap[instance.unknownAsNullStatus],
 };
