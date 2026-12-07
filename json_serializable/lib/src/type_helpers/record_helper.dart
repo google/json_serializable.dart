@@ -87,13 +87,13 @@ class RecordHelper extends TypeHelper<TypeHelperContextWithConfig> {
     for (var field in targetType.positionalFields) {
       final indexer = escapedStringLiteral('\$$index');
       final val = context.serialize(field.type, receiver.property('\$$index'));
-      mapEntries[indexer] = val!;
+      mapEntries[indexer] = withoutUnnecessaryNullCheck(val!);
       index++;
     }
     for (var field in targetType.namedFields) {
       final indexer = escapedStringLiteral(field.name);
       final val = context.serialize(field.type, receiver.property(field.name));
-      mapEntries[indexer] = val!;
+      mapEntries[indexer] = withoutUnnecessaryNullCheck(val!);
     }
 
     final mapLiteral = literalMap(
