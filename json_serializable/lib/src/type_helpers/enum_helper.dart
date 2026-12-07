@@ -39,7 +39,7 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
         enumFieldWithNullInEncodeMap(targetType) == true) {
       return map;
     } else {
-      return map.nullChecked;
+      return optionalNullCheck(map);
     }
   }
 
