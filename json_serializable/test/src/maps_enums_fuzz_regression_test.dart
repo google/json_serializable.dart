@@ -586,10 +586,19 @@ final recDecoded = GenericSlugBox<(int, int)>.fromJson(
 if (recDecoded.slug != Slug.lmao || recDecoded.nullableSlug != Slug.lmao) {
   throw StateError('Record box mismatch');
 }
-expectThrows<TypeError>(
+expectThrows<ArgumentError>(
   () => GenericSlugBox<String>.fromJson({'slug': 'lol', 'nullableSlug': null}),
   'Slug<int> decoded as Slug<String>',
 );
+try {
+  GenericSlugBox<String>.fromJson({'slug': 'lol', 'nullableSlug': null});
+  throw StateError('Expected ArgumentError');
+} on ArgumentError catch (e) {
+  final msg = e.toString();
+  if (!msg.contains('lol') || !msg.contains('asd, asd2') || msg.contains('rofl')) {
+    throw StateError('Unexpected ArgumentError message: $msg');
+  }
+}
 ''',
       ),
       CodegenCase(
@@ -668,7 +677,7 @@ if (d.list.length != 2 || d.list[0] != Slug.asd || d.nullableList[1] != null ||
     d.intKeyMap[IntKeySlug.one] != 'v') {
   throw StateError('Collection round-trip mismatch');
 }
-expectThrows<TypeError>(
+expectThrows<ArgumentError>(
   () => GenericEnumCollections<String>.fromJson({
     'list': ['lol'], 'nullableList': <Object?>[],
     'keyMap': <String, Object?>{}, 'valMap': <String, Object?>{},
@@ -713,17 +722,30 @@ if (d.concreteWithDefault != Slug.asd || d.concreteUnknown != Slug.asd2 ||
     d.genericUnknownNull != null || d.neverFallback != NeverFallbackSlug.none) {
   throw StateError('Unknown/default mismatch');
 }
-for (final (key, badJson) in [
-  ('concreteWithDefault', {'concreteWithDefault': 'lol', 'concreteUnknown': 'asd', 'neverFallback': 'asd'}),
-  ('concreteUnknown', {'concreteUnknown': 'lol', 'neverFallback': 'asd'}),
-]) {
-  var ok = false;
-  try {
-    GenericEnumUnknownAndDefault<String>.fromJson(badJson);
-  } on CheckedFromJsonException catch (e) {
-    ok = e.key == key && e.innerError is TypeError;
-  }
-  if (!ok) throw StateError('Expected CheckedFromJsonException(TypeError) on $key');
+final wrongTypeFallback = GenericEnumUnknownAndDefault<String>.fromJson({
+  'concreteUnknown': 'lol',
+  'genericUnknownNull': 'lol',
+  'neverFallback': 'lol',
+});
+if (wrongTypeFallback.concreteUnknown != Slug.asd2 ||
+    wrongTypeFallback.genericUnknownNull != null ||
+    wrongTypeFallback.neverFallback != NeverFallbackSlug.none) {
+  throw StateError('Expected unknownEnumValue fallback for wrong-type constant');
+}
+var ok = false;
+try {
+  GenericEnumUnknownAndDefault<String>.fromJson({
+    'concreteWithDefault': 'lol',
+    'concreteUnknown': 'asd',
+    'neverFallback': 'asd',
+  });
+} on CheckedFromJsonException catch (e) {
+  ok = e.key == 'concreteWithDefault' && e.innerError is ArgumentError;
+}
+if (!ok) {
+  throw StateError(
+    'Expected CheckedFromJsonException(ArgumentError) on concreteWithDefault',
+  );
 }
 ''',
       ),
@@ -736,9 +758,11 @@ class GenericEnumJsonValueNull<T> {
   const GenericEnumJsonValueNull({
     required this.genericNull,
     this.concreteWithDefault = NullSlug.asd,
+    this.concreteInt = NullSlug.lol,
   });
   final NullSlug<T> genericNull;
   final NullSlug<String> concreteWithDefault;
+  final NullSlug<int> concreteInt;
   factory GenericEnumJsonValueNull.fromJson(Map<String, dynamic> json) =>
       _$GenericEnumJsonValueNullFromJson<T>(json);
   Map<String, dynamic> toJson() => _$GenericEnumJsonValueNullToJson<T>(this);
@@ -752,16 +776,25 @@ final roundTripped = GenericEnumJsonValueNull<String>.fromJson(
   ).toJson())) as Map<String, dynamic>,
 );
 if (roundTripped.genericNull != NullSlug.noneStr ||
-    roundTripped.concreteWithDefault != NullSlug.noneStr) {
+    roundTripped.concreteWithDefault != NullSlug.noneStr ||
+    roundTripped.concreteInt != NullSlug.lol) {
   throw StateError('Expected NullSlug.noneStr for explicit null round-trip');
 }
 final missingDefault = GenericEnumJsonValueNull<String>.fromJson({'genericNull': 'asd'});
-if (missingDefault.concreteWithDefault != NullSlug.asd) {
-  throw StateError('Expected default NullSlug.asd when key omitted');
+if (missingDefault.concreteWithDefault != NullSlug.asd ||
+    missingDefault.concreteInt != NullSlug.lol) {
+  throw StateError('Expected default values when keys omitted');
 }
-expectThrows<TypeError>(
+expectThrows<ArgumentError>(
   () => GenericEnumJsonValueNull<int>.fromJson({'genericNull': null}),
   'NullSlug<String> null value decoded as NullSlug<int>',
+);
+expectThrows<ArgumentError>(
+  () => GenericEnumJsonValueNull<String>.fromJson({
+    'genericNull': 'asd',
+    'concreteInt': 'asd',
+  }),
+  'NullSlug<String> decoded as NullSlug<int>',
 );
 ''',
       ),

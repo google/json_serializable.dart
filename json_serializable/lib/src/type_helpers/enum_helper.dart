@@ -87,7 +87,7 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
     }
 
     final nullEnumValue = enumValueForNull(targetType);
-    final needsCast = enumMapNeedsCast(targetType);
+    final needsNarrowing = enumMapNeedsNarrowing(targetType);
 
     final functionName =
         (targetType.isNullableType || defaultProvided || nullEnumValue != null)
@@ -96,32 +96,39 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
 
     context.addMember(memberContent);
 
+    final mapName = constMapName(targetType);
+    final nonNullTypeCode = typeToCode(targetType.promoteNonNullable());
+    final mapExpression = needsNarrowing
+        ? CodeExpression(
+            Code(
+              '{for (final \$entry in $mapName.entries) '
+              'if (\$entry.key is $nonNullTypeCode) '
+              '\$entry.key as $nonNullTypeCode: \$entry.value}',
+            ),
+          )
+        : refer(mapName);
+
     final namedArgs = <String, Expression>{
       if (unknownEnumValue != null)
         'unknownValue': CodeExpression(Code(unknownEnumValue)),
     };
 
-    final decoded = refer(
-      functionName,
-    ).call([refer(constMapName(targetType)), expr], namedArgs);
+    final decoded = refer(functionName).call([mapExpression, expr], namedArgs);
     if (!targetType.isNullableType && nullEnumValue != null) {
-      var withNullEnum = decoded.ifNullThen(refer(nullEnumValue));
-      if (needsCast) {
-        withNullEnum = castExpression(
-          withNullEnum.parenthesized,
-          typeToCode(targetType),
-        );
-      }
+      final nullFallback = nullEnumValue.isExactSubtype
+          ? refer(nullEnumValue.code)
+          : CodeExpression(
+              Code(
+                '(${nullEnumValue.code} is $nonNullTypeCode '
+                '? ${nullEnumValue.code} as $nonNullTypeCode '
+                ": throw ArgumentError('A value must be provided.'))",
+              ),
+            );
+      final withNullEnum = decoded.ifNullThen(nullFallback);
       if (defaultProvided) {
         return DefaultContainer(expr, withNullEnum, checkKeyPresence: true);
       }
       return withNullEnum;
-    }
-    if (needsCast) {
-      return castExpression(
-        decoded,
-        typeToCode(targetType, forceNullable: defaultProvided),
-      );
     }
     return decoded;
   }
