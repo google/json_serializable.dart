@@ -24,6 +24,13 @@
   `genericArgumentFactories` callbacks) while keeping `!` where needed for
   non-nullable type inference.
   ([#1515](https://github.com/google/json_serializable.dart/issues/1515))
+- `createJsonSchema`: **BREAKING** match `toJson` field inclusion rules by
+  omitting fields with `@JsonKey(includeFromJson: false)` unless
+  `includeToJson: true` is also set, and including getters and non-constructor
+  `final` fields whenever `createFactory: false` (including when
+  `createToJson: false`; opt individual getters out with
+  `@JsonKey(includeToJson: false)`).
+  ([#1334](https://github.com/google/json_serializable.dart/issues/1334))
 
 ## 6.15.2
 

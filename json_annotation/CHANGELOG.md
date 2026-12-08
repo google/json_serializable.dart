@@ -1,5 +1,9 @@
 ## 4.12.1-wip
 
+- Clarify `JsonKey.includeFromJson` and `JsonKey.includeToJson` documentation
+  to explain that `includeFromJson: false` also omits the field from `toJson`
+  unless `includeToJson: true` is explicitly set.
+  ([#1334](https://github.com/google/json_serializable.dart/issues/1334))
 - Require `sdk: ^3.12.0`.
 
 ## 4.12.0

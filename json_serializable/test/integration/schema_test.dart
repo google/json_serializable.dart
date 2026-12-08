@@ -109,6 +109,24 @@ void main() {
         'Description with a multiplication: a * b',
       );
     });
+
+    test(
+      'matches toJson field inclusion for includeFromJson/includeToJson',
+      () {
+        final properties =
+            schema.schemaMap!['properties'] as Map<String, dynamic>;
+        final required = schema.schemaMap!['required'] as List<dynamic>;
+        final instanceJson = ComprehensiveNested().toJson();
+
+        expect(properties.keys, unorderedEquals(instanceJson.keys));
+        expect(properties, isNot(contains('noIncludeFromJson')));
+        expect(properties, isNot(contains('uninitializedNoIncludeFromJson')));
+        expect(properties, isNot(contains('noIncludeToJson')));
+        expect(properties, contains('noIncludeFromJsonYesToJson'));
+        expect(required, isNot(contains('uninitializedNoIncludeFromJson')));
+        expect(required, isNot(contains('noIncludeFromJson')));
+      },
+    );
   });
 
   group('SchemaEnumExample', () {

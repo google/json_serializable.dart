@@ -79,13 +79,19 @@ class JsonKey {
   /// Determines whether a field should be included (or excluded) when decoding
   /// an object from JSON.
   ///
-  /// `null` (the default) means the field will be handled with default
-  /// semantics that consider whether it's private or if it can be cleanly
-  /// round-tripped to and from JSON.
-  ///
-  /// `true` forces the field to always be decoded, even if it's private.
-  ///
-  /// `false` prevents the field from being decoded.
+  /// - `null` (the default): public fields with a getter that can be populated
+  ///   via a constructor parameter or setter are decoded; private fields are
+  ///   excluded. Setting [includeToJson] to `false` does not exclude a field
+  ///   from `fromJson`.
+  /// - `true`: allows the field to be decoded even if it is private. When
+  ///   [includeToJson] is `null`, the field is also included in `toJson` if it
+  ///   is included in `fromJson` (or when [JsonSerializable.createFactory] is
+  ///   `false`).
+  /// - `false`: prevents the field from being decoded. When [includeToJson] is
+  ///   `null`, the field is also omitted from `toJson` (and generated JSON
+  ///   schemas). To exclude a field from `fromJson` while still encoding it in
+  ///   `toJson`, explicitly set both `includeFromJson: false` and
+  ///   `includeToJson: true`.
   final bool? includeFromJson;
 
   /// Specifies whether fields with `null` values should be included in the
@@ -109,15 +115,23 @@ class JsonKey {
   final bool? includeIfNull;
 
   /// Determines whether a field should be included (or excluded) when encoding
-  /// an object to JSON.
+  /// an object to JSON (and when generating JSON schemas with
+  /// [JsonSerializable.createJsonSchema]).
   ///
-  /// `null` (the default) means the field will be handled with the default
-  /// semantics that take into account if it's private or if it can be cleanly
-  /// round-tripped to-from JSON.
-  ///
-  /// `true` forces the field to always be encoded, even if it's private.
-  ///
-  /// `false` prevents the field from being encoded.
+  /// - `null` (the default): inherits inclusion from [includeFromJson] and
+  ///   field visibility:
+  ///   - If [includeFromJson] is `false`, the field is also omitted from
+  ///     `toJson`.
+  ///   - Otherwise, public fields (and private fields with
+  ///     `includeFromJson: true`) that are included in `fromJson`, or all such
+  ///     fields with a getter when [JsonSerializable.createFactory] is `false`,
+  ///     are encoded. Read-only getters and non-constructor `final` fields are
+  ///     excluded when [JsonSerializable.createFactory] is `true`.
+  /// - `true`: forces the field or getter to always be encoded, even if it is
+  ///   private, read-only, or has `includeFromJson: false`.
+  /// - `false`: prevents the field from being encoded. Unlike
+  ///   `includeFromJson: false`, setting [includeToJson] to `false` does not
+  ///   exclude the field from `fromJson`.
   final bool? includeToJson;
 
   /// The key to use in the JSON map when reading and writing values for the
