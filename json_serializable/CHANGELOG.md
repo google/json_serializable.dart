@@ -24,6 +24,10 @@
   `genericArgumentFactories` callbacks) while keeping `!` where needed for
   non-nullable type inference.
   ([#1515](https://github.com/google/json_serializable.dart/issues/1515))
+- Qualify types imported with a prefix (nested classes, enums, non-generic class
+  converters, and type aliases) in generated code, and report a generation error
+  when an emitted type is not imported in the annotated library.
+  ([#19](https://github.com/google/json_serializable.dart/issues/19))
 
 ## 6.15.2
 

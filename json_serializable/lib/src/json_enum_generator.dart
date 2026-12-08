@@ -8,6 +8,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'package:source_gen/source_gen.dart';
 
 import 'enum_utils.dart';
+import 'utils.dart';
 
 class JsonEnumGenerator extends GeneratorForAnnotation<JsonEnum> {
   const JsonEnumGenerator() : super(inPackage: 'json_annotation');
@@ -25,9 +26,9 @@ class JsonEnumGenerator extends GeneratorForAnnotation<JsonEnum> {
       );
     }
 
-    final value = enumValueMapFromType(
-      element.thisType,
-      nullWithNoAnnotation: true,
+    final value = runWithTargetLibrary(
+      element.library,
+      () => enumValueMapFromType(element.thisType, nullWithNoAnnotation: true),
     );
 
     return [?value];

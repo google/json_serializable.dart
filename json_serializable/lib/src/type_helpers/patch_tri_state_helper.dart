@@ -51,7 +51,7 @@ void validateExplicitJsonNullDeserialize(
         'Fields with `explicitJsonNullWhenNonNullField` require `fromJson` to '
         'accept a nullable JSON input (for example `Object?`), but '
         '`${fromJsonData.name}` has a non-nullable parameter type '
-        '`${typeToCode(fromJsonData.paramType)}`.',
+        '`${typeToCode(fromJsonData.paramType, allowUnresolvable: true)}`.',
       );
     }
     return;
@@ -96,9 +96,9 @@ void validateExplicitJsonNullDeserialize(
       'Fields with `explicitJsonNullWhenNonNullField` cannot deserialize '
       'explicit JSON `null` through `${targetType.element.name}.fromJson` '
       'because its first parameter is non-nullable '
-      '`${typeToCode(paramType)}`. Use a nullable parameter (for example '
-      '`Object?`) or provide a custom `@JsonKey(fromJson: ...)` that accepts '
-      'nullable input.',
+      '`${typeToCode(paramType, allowUnresolvable: true)}`. Use a nullable '
+      'parameter (for example `Object?`) or provide a custom '
+      '`@JsonKey(fromJson: ...)` that accepts nullable input.',
       element: field,
     );
   }

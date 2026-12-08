@@ -228,85 +228,138 @@ String encodedFieldName(FieldRename fieldRename, String declaredName) =>
 T runWithTargetLibrary<T>(LibraryElement library, T Function() action) =>
     runZoned(action, zoneValues: {#_targetLibrary: library});
 
-bool _isAliasInScope(TypeAliasElement element) {
-  if (element.isPrivate) return false;
-  final library = Zone.current[#_targetLibrary] as LibraryElement?;
-  if (library == null) return true;
-  final name = element.name;
-  return name != null &&
-      library.firstFragment.scope.lookup(name).getter == element;
+DartType _makeNullable(DartType type, LibraryElement library) {
+  if (type.alias case final alias?) {
+    return alias.element.instantiate(
+      typeArguments: alias.typeArguments,
+      nullabilitySuffix: NullabilitySuffix.question,
+    );
+  }
+  return library.typeSystem.leastUpperBound(
+    type,
+    library.typeProvider.nullType,
+  );
+}
+
+String _unscopedTypeToCode(DartType type, {bool forceNullable = false}) {
+  final text = type.getDisplayString();
+  if (forceNullable &&
+      !type.isNullableType &&
+      text != 'dynamic' &&
+      text != 'void') {
+    return '$text?';
+  }
+  return text;
+}
+
+String _stripTypeArguments(String code) {
+  final genericStart = code.indexOf('<');
+  return genericStart == -1 ? code : code.substring(0, genericStart);
+}
+
+Never _throwUnresolvable(Element element, LibraryElement library) {
+  final name = element.displayName;
+  final source = switch (element.library?.uri) {
+    final uri? => ' from `$uri`',
+    null => '',
+  };
+  final hint = element.isPrivate
+      ? '`$name` is private to its declaring library.'
+      : library.firstFragment.scope.lookup(name).getter != null
+      ? 'Add a prefixed import for `$name`.'
+      : 'Add an import for `$name`.';
+  throw InvalidGenerationSourceError(
+    'Cannot refer to `$name`$source in `${library.uri}`. $hint',
+    element: element,
+  );
 }
 
 /// Return the Dart code presentation for the given [type].
 ///
-/// This function is intentionally limited, and does not support all possible
-/// types. Specifically, it supports [InterfaceType]s, [RecordType]s,
-/// [TypeParameterType]s, and [DynamicType]s.
-String typeToCode(DartType type, {bool forceNullable = false}) {
-  if (type.alias case final alias?) {
+/// When called inside [runWithTargetLibrary], qualifies declarations imported
+/// with a prefix and, when [allowUnresolvable] is `false` (the default, for
+/// emitted Dart source), throws [InvalidGenerationSourceError] if a declaration
+/// cannot be referred to in the target library. Pass `allowUnresolvable: true`
+/// when formatting types for diagnostic error messages.
+///
+/// Outside [runWithTargetLibrary] (for example, when `TypeHelper`s from
+/// `package:json_serializable/type_helper.dart` are invoked standalone), falls
+/// back to unqualified formatting.
+String typeToCode(
+  DartType type, {
+  bool forceNullable = false,
+  bool allowUnresolvable = false,
+}) {
+  final library = Zone.current[#_targetLibrary] as LibraryElement?;
+  if (library == null) {
+    return _unscopedTypeToCode(type, forceNullable: forceNullable);
+  }
+  final target = forceNullable ? _makeNullable(type, library) : type;
+  try {
+    return typeToSource(
+      target,
+      library: library,
+      onUnresolvable: allowUnresolvable
+          ? (element) => element.displayName
+          : (element) => _throwUnresolvable(element, library),
+    );
+    // ignore: avoid_catching_errors
+  } on UnsupportedError {
+    if (allowUnresolvable) {
+      return target.getDisplayString();
+    }
+    rethrow;
+  }
+}
+
+/// Unwraps any leading type alias whose target is a type parameter.
+///
+/// Dart forbids constructor invocation and static member access on such aliases
+/// (`instantiate_type_alias_expands_to_type_parameter`).
+DartType unwrapTypeParameterAlias(DartType type) {
+  var current = type;
+  while (true) {
+    final alias = current.alias;
+    if (alias == null) return current;
     if (alias.element.aliasedType case final TypeParameterType aliasedParam) {
       final index = alias.element.typeParameters.indexOf(aliasedParam.element);
       if (index >= 0) {
-        final argType = alias.typeArguments[index];
-        return type.isNullableType || forceNullable
-            ? typeToCode(argType, forceNullable: true)
-            : typeToCode(argType.promoteNonNullable());
+        current = alias.typeArguments[index];
+        continue;
       }
     }
-    if (_isAliasInScope(alias.element)) {
-      return [
-        alias.element.name,
-        if (alias.typeArguments.isNotEmpty)
-          '<${alias.typeArguments.map(typeToCode).join(', ')}>',
-        if (!alias.element.aliasedType.isNullableType &&
-            (type.isNullableType || forceNullable))
-          '?',
-      ].join();
-    }
+    return current;
   }
-  return switch (type) {
-    DynamicType() => 'dynamic',
-    InterfaceType() => [
-      type.element.name,
-      if (type.typeArguments.isNotEmpty)
-        '<${type.typeArguments.map(typeToCode).join(', ')}>',
-      if (type.isNullableType || forceNullable) '?',
-    ].join(),
-    TypeParameterType() => [
-      type.element.name,
-      if (type.nullabilitySuffix == NullabilitySuffix.question || forceNullable)
-        '?',
-    ].join(),
-    RecordType() => _recordTypeToCode(type, forceNullable),
-    _ => type.getDisplayString(),
-  };
 }
 
-String _recordTypeToCode(RecordType type, bool forceNullable) {
-  final positional = type.positionalFields
-      .map((f) => typeToCode(f.type))
-      .join(', ');
-  final named = type.namedFields
-      .map((f) => '${typeToCode(f.type)} ${f.name}')
-      .join(', ');
-
-  final buffer = StringBuffer('(');
-  if (positional.isNotEmpty) {
-    buffer.write(positional);
-    if (named.isNotEmpty) buffer.write(', ');
+/// Like [staticTargetTypeCode], but returns `null` if [type] cannot be referred
+/// to in the active target library instead of throwing.
+String? tryStaticTargetTypeCode(DartType type) {
+  final unwrapped = unwrapTypeParameterAlias(type).promoteNonNullable();
+  final library = Zone.current[#_targetLibrary] as LibraryElement?;
+  if (library == null) {
+    return _stripTypeArguments(unwrapped.getDisplayString());
   }
-  if (named.isNotEmpty) {
-    buffer.write('{$named}');
-  }
-  if (type.positionalFields.length == 1 && type.namedFields.isEmpty) {
-    buffer.write(',');
-  }
-  buffer.write(')');
-  if (type.isNullableType || forceNullable) {
-    buffer.write('?');
-  }
-  return buffer.toString();
+  // Return '' for unresolvable elements so private or unimported type arguments
+  // (stripped below) do not fail resolution; if the target itself is
+  // unresolvable, `target` is empty and callers can fall back or throw.
+  final code = typeToSource(
+    unwrapped,
+    library: library,
+    onUnresolvable: (_) => '',
+  );
+  final target = _stripTypeArguments(code);
+  return target.isEmpty ? null : target;
 }
+
+/// Returns Dart source for referencing static members (such as enum constants)
+/// on [type], preserving any import prefix or non-identity alias.
+///
+/// Unwraps type-parameter aliases and omits type arguments, both of which Dart
+/// forbids on static member access (`class_instantiation_access_to_member`).
+String staticTargetTypeCode(DartType type) =>
+    tryStaticTargetTypeCode(type) ??
+    typeToCode(unwrapTypeParameterAlias(type).promoteNonNullable());
 
 /// Converts [obj] to a Dart code String, properly evaluating [Expression]s
 /// with [DartEmitter] when present.
