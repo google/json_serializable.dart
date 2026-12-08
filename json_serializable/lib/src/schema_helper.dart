@@ -138,6 +138,7 @@ Iterable<_PropertyInfo> _propertiesFor(
       name,
       field.type,
       isRequired: calculateIsRequired(),
+      disallowNullValue: jsonKey.disallowNullValue,
       defaultValue: defaultValueObj,
       description: description,
     );
@@ -198,6 +199,7 @@ Map<String, dynamic> _generateSchemaForProperties(
       generatedSchemas,
       seenTypes: seenTypes,
       rootType: rootType,
+      allowNull: !property.disallowNullValue,
     );
 
     if (property.description != null) {
@@ -226,13 +228,57 @@ Map<String, dynamic> _generateSchemaForProperties(
   };
 }
 
+/// Returns the schema for [rawType].
+///
+/// A nullable [rawType] also accepts `null`, unless [allowNull] is `false`.
+/// Fields with `JsonKey.disallowNullValue` pass `false`: `null` is rejected
+/// by `fromJson` and left out by `toJson`.
 Map<String, dynamic> _getPropertySchema(
   DartType rawType,
   Map<String, Map<String, dynamic>> generatedSchemas, {
   Set<DartType> seenTypes = const {},
   required DartType rootType,
+  bool allowNull = true,
 }) {
-  final type = rawType.promoteNonNullable();
+  final schema = _getNonNullableSchema(
+    rawType.promoteNonNullable(),
+    generatedSchemas,
+    seenTypes: seenTypes,
+    rootType: rootType,
+  );
+  return allowNull && rawType.isNullableType ? _allowNull(schema) : schema;
+}
+
+/// Returns [schema] modified to also accept `null`.
+Map<String, dynamic> _allowNull(Map<String, dynamic> schema) {
+  if (schema['type'] case final String type) {
+    return {
+      ...schema,
+      'type': [type, 'null'],
+    };
+  }
+  if (schema['enum'] case final List<Object?> values) {
+    return values.contains(null)
+        ? schema
+        : {
+            ...schema,
+            'enum': [...values, null],
+          };
+  }
+  return {
+    'anyOf': [
+      schema,
+      {'type': 'null'},
+    ],
+  };
+}
+
+Map<String, dynamic> _getNonNullableSchema(
+  DartType type,
+  Map<String, Map<String, dynamic>> generatedSchemas, {
+  required Set<DartType> seenTypes,
+  required DartType rootType,
+}) {
   if (seenTypes.contains(type)) {
     if (type == rootType) {
       return {r'$ref': '#'};
@@ -455,6 +501,7 @@ class _PropertyInfo {
   final String name;
   final DartType type;
   final bool isRequired;
+  final bool disallowNullValue;
   final DartObject? defaultValue;
   final String? description;
 
@@ -462,6 +509,7 @@ class _PropertyInfo {
     this.name,
     this.type, {
     required this.isRequired,
+    required this.disallowNullValue,
     this.defaultValue,
     this.description,
   });
