@@ -41,7 +41,7 @@ Map<String, dynamic> _$PersonToJson(Person instance) => <String, dynamic>{
   'lastName': instance.lastName,
   'middleName': instance.middleName,
   'dateOfBirth': instance.dateOfBirth?.toIso8601String(),
-  r'$house': _$CategoryEnumMap[instance.house]!,
+  r'$house': _$CategoryEnumMap[instance.house],
   'order': instance.order,
   'customOrders': instance.customOrders,
   'houseMap': instance.houseMap?.map(

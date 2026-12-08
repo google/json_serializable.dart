@@ -351,6 +351,31 @@ String toCodeString(Object? obj) {
 Expression escapedStringLiteral(String value) =>
     CodeExpression(Code(escapeDartString(value)));
 
+/// Wraps [expression] with a trailing `!` by default (needed when non-nullable
+/// type inference or a non-nullable context requires it, such as `Iterable.map`
+/// or `Map.map`), while allowing nullable contexts to omit the `!` via
+/// [withoutUnnecessaryNullCheck].
+Expression optionalNullCheck(Expression expression) =>
+    _OptionalNullCheckExpression(expression);
+
+/// Returns [expression] without a trailing `!` if it was created by
+/// [optionalNullCheck], otherwise returns [expression] unchanged.
+Expression withoutUnnecessaryNullCheck(Expression expression) =>
+    expression is _OptionalNullCheckExpression ? expression.target : expression;
+
+class _OptionalNullCheckExpression extends Expression {
+  final Expression target;
+
+  const _OptionalNullCheckExpression(this.target);
+
+  @override
+  R accept<R>(ExpressionVisitor<R> visitor, [R? context]) =>
+      target.nullChecked.accept(visitor, context);
+
+  @override
+  Expression get nullChecked => target.nullChecked;
+}
+
 /// Returns an [Expression] that emits `<expression> as <typeCode>` without
 /// outer parentheses when standalone, while parenthesizing when chained with
 /// member access or operators.
