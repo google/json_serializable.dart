@@ -380,6 +380,112 @@ if (decoded.a != Audit38dEnum.firstVal) {
 ''',
       ),
       CodegenCase(
+        id: 'issue_1515_and_1145_enum_null_checks_runtime',
+        elementName: 'EnumNullCheckRuntime',
+        declarations: r'''
+class EnumBoxNullable<T> {
+  final T value;
+  EnumBoxNullable(this.value);
+  Map<String, dynamic> toJson(Object? Function(T value) toJsonT) => {
+    'value': toJsonT(value),
+  };
+}
+
+class EnumBoxNonNull<T> {
+  final T value;
+  EnumBoxNonNull(this.value);
+  Map<String, dynamic> toJson(Object Function(T value) toJsonT) => {
+    'value': toJsonT(value),
+  };
+}
+
+@JsonSerializable(createFactory: false, createPerFieldToJson: true)
+class EnumNullCheckRuntime {
+  final FuzzStatus status;
+  @JsonKey(includeIfNull: false)
+  final FuzzStatus omitStatus;
+  @JsonKey(explicitJsonNullWhenNonNullField: true)
+  final FuzzStatus? patchStatus;
+  final List<FuzzStatus> list;
+  final Map<FuzzStatus, bool> enumKeyMap;
+  final Map<EnumIntVal, bool> intKeyMap;
+  final Map<String, FuzzStatus> enumValueMap;
+  final (FuzzStatus, {FuzzStatus named, List<FuzzStatus> nested}) record;
+  final EnumBoxNullable<FuzzStatus> boxNullable;
+  final EnumBoxNonNull<FuzzStatus> boxNonNull;
+
+  EnumNullCheckRuntime({
+    required this.status,
+    required this.omitStatus,
+    this.patchStatus,
+    required this.list,
+    required this.enumKeyMap,
+    required this.intKeyMap,
+    required this.enumValueMap,
+    required this.record,
+    required this.boxNullable,
+    required this.boxNonNull,
+  });
+
+  Map<String, dynamic> toJson() => _$EnumNullCheckRuntimeToJson(this);
+
+  static Object? statusPerFieldToJson(FuzzStatus status) =>
+      _$EnumNullCheckRuntimePerFieldToJson.status(status);
+}
+''',
+        runtimeCheck: r'''
+final inst = EnumNullCheckRuntime(
+  status: FuzzStatus.done,
+  omitStatus: FuzzStatus.active,
+  patchStatus: FuzzStatus.paused,
+  list: [FuzzStatus.active, FuzzStatus.done],
+  enumKeyMap: {FuzzStatus.active: true},
+  intKeyMap: {EnumIntVal.a: true},
+  enumValueMap: {'k': FuzzStatus.paused},
+  record: (FuzzStatus.active, named: FuzzStatus.done, nested: [FuzzStatus.paused]),
+  boxNullable: EnumBoxNullable(FuzzStatus.active),
+  boxNonNull: EnumBoxNonNull(FuzzStatus.done),
+);
+final json = inst.toJson();
+if (json['status'] != 'custom_done' ||
+    json['omitStatus'] != 'active' ||
+    json['patchStatus'] != 'paused') {
+  throw StateError('Unexpected scalar enum json: $json');
+}
+if (json['list'] is! List<String>) {
+  throw StateError('Expected List<String>, got ${json['list'].runtimeType}');
+}
+if (json['enumKeyMap'] is! Map<String, dynamic>) {
+  throw StateError(
+    'Expected Map<String, dynamic>, got ${json['enumKeyMap'].runtimeType}',
+  );
+}
+if (json['intKeyMap'] is! Map<String, bool> ||
+    (json['intKeyMap'] as Map)['10'] != true) {
+  throw StateError('Unexpected intKeyMap: ${json['intKeyMap']}');
+}
+if (json['enumValueMap'] is! Map<String, String>) {
+  throw StateError(
+    'Expected Map<String, String>, got ${json['enumValueMap'].runtimeType}',
+  );
+}
+final rec = json['record'] as Map<String, dynamic>;
+if (rec[r'$1'] != 'active' ||
+    rec['named'] != 'custom_done' ||
+    rec['nested'] is! List<String>) {
+  throw StateError('Unexpected record json: $rec');
+}
+if ((json['boxNullable'] as Map)['value'] != 'active' ||
+    (json['boxNonNull'] as Map)['value'] != 'custom_done') {
+  throw StateError('Unexpected box json: $json');
+}
+if (EnumNullCheckRuntime.statusPerFieldToJson(FuzzStatus.done) !=
+    'custom_done') {
+  throw StateError('Unexpected per-field toJson result');
+}
+''',
+      ),
+      CodegenCase(
         id: 'neg_unknown_enum_on_int_field',
         elementName: 'BadUnknownEnumOnInt',
         declarations: r'''

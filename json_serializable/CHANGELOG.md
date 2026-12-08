@@ -18,6 +18,12 @@
 - Report an error when a `JsonKey.fromJson` or `JsonKey.toJson` function is not
   compatible with a record, function, or type parameter. Previously the
   generated code did not compile.
+- Omit unnecessary `!` null checks on generated enum map lookups in nullable
+  `toJson` contexts (such as `<String, dynamic>{}` map literals,
+  `createPerFieldToJson`, `Record` fields, and nullable
+  `genericArgumentFactories` callbacks) while keeping `!` where needed for
+  non-nullable type inference.
+  ([#1515](https://github.com/google/json_serializable.dart/issues/1515))
 - Support generic `enum` types in `fromJson`, `toJson`, collections, `Map`
   keys/values, `@JsonValue(null)`, and `JsonKey.unknownEnumValue`, validating
   `unknownEnumValue` type arguments against the target enum type.

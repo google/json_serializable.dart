@@ -155,14 +155,16 @@ class JsonHelper extends TypeHelper<TypeHelperContextWithConfig> {
   }
 }
 
+typedef _HelperParam = ({TypeParameterType typeParam, bool nullableReturn});
+
 List<Expression> _helperParams(
   Expression? Function(DartType, Expression) execute,
-  TypeParameterType Function(FormalParameterElement, Element) paramMapper,
+  _HelperParam Function(FormalParameterElement, Element) paramMapper,
   InterfaceType type,
   Iterable<FormalParameterElement> positionalParams,
   Element targetElement,
 ) {
-  final rest = <TypeParameterType>[];
+  final rest = <_HelperParam>[];
   for (var param in positionalParams) {
     rest.add(paramMapper(param, targetElement));
   }
@@ -175,12 +177,15 @@ List<Expression> _helperParams(
 
   for (var helperArg in rest) {
     final typeParamIndex = type.element.typeParameters.indexOf(
-      helperArg.element,
+      helperArg.typeParam.element,
     );
 
     // TODO: throw here if `typeParamIndex` is -1 ?
     final typeArg = type.typeArguments[typeParamIndex];
-    final body = execute(typeArg, refer(_helperLambdaParam))!;
+    var body = execute(typeArg, refer(_helperLambdaParam))!;
+    if (helperArg.nullableReturn) {
+      body = withoutUnnecessaryNullCheck(body);
+    }
     args.add(
       Method(
         (m) => m
@@ -196,7 +201,7 @@ List<Expression> _helperParams(
   return args;
 }
 
-TypeParameterType _decodeHelper(
+_HelperParam _decodeHelper(
   FormalParameterElement param,
   Element targetElement,
 ) {
@@ -216,7 +221,10 @@ TypeParameterType _decodeHelper(
               (targetElement.enclosingElement as InterfaceElement)
                   .typeParameters
                   .contains(funcReturnType.element))) {
-        return funcReturnType as TypeParameterType;
+        return (
+          typeParam: funcReturnType as TypeParameterType,
+          nullableReturn: false,
+        );
       }
     }
   }
@@ -231,7 +239,7 @@ TypeParameterType _decodeHelper(
   );
 }
 
-TypeParameterType _encodeHelper(
+_HelperParam _encodeHelper(
   FormalParameterElement param,
   Element targetElement,
 ) {
@@ -247,7 +255,10 @@ TypeParameterType _encodeHelper(
         (targetElement.enclosingElement is! InterfaceElement ||
             (targetElement.enclosingElement as InterfaceElement).typeParameters
                 .contains(funcParamType.element))) {
-      return funcParamType;
+      return (
+        typeParam: funcParamType,
+        nullableReturn: type.returnType.isNullableType,
+      );
     }
   }
 
