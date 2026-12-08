@@ -63,19 +63,67 @@ List<Object?>? enumEncodedValues(DartType targetType) {
   return enumMap.values.toList(growable: false);
 }
 
-/// If [targetType] is an enum with a constant that encodes to `null`, returns
-/// the qualified code for that constant (e.g. `'MyEnum.nullValue'`).
+/// If [targetType] is an enum with a constant that encodes to `null` and can
+/// match [targetType] (statically or at runtime when [targetType] contains type
+/// parameters), returns the qualified code for that constant (e.g.
+/// `'MyEnum.nullValue'`) and whether it is statically guaranteed to be a
+/// subtype of the non-nullable form of [targetType].
 ///
 /// Otherwise, returns `null`.
-String? enumValueForNull(DartType targetType) {
+({String code, bool isExactSubtype})? enumValueForNull(DartType targetType) {
   final enumMap = _enumMap(targetType);
   if (enumMap == null) return null;
+  final nonNullTarget = targetType.promoteNonNullable();
+  final typeSystem = targetType.element!.library!.typeSystem;
   for (final entry in enumMap.entries) {
     if (entry.value == null) {
-      return '${targetType.element!.name}.${entry.key.name}';
+      final isExactSubtype = typeSystem.isSubtypeOf(
+        entry.key.type,
+        nonNullTarget,
+      );
+      if (!isExactSubtype && !_containsTypeParameter(nonNullTarget)) {
+        return null;
+      }
+      return (
+        code: '${targetType.element!.name}.${entry.key.name}',
+        isExactSubtype: isExactSubtype,
+      );
     }
   }
   return null;
+}
+
+bool _containsTypeParameter(DartType type) => switch (type) {
+  TypeParameterType() => true,
+  InterfaceType(:final typeArguments) => typeArguments.any(
+    _containsTypeParameter,
+  ),
+  RecordType(:final positionalFields, :final namedFields) =>
+    positionalFields.any((f) => _containsTypeParameter(f.type)) ||
+        namedFields.any((f) => _containsTypeParameter(f.type)),
+  FunctionType(:final returnType, :final formalParameters) =>
+    _containsTypeParameter(returnType) ||
+        formalParameters.any((p) => _containsTypeParameter(p.type)),
+  _ => false,
+};
+
+/// Returns `true` if the inferred key type of the generated enum map for
+/// [targetType] is not a subtype of the non-nullable form of [targetType],
+/// meaning deserialization must filter the enum map to constants matching
+/// [targetType].
+bool enumMapNeedsNarrowing(DartType targetType) {
+  if (targetType is! InterfaceType || targetType.typeArguments.isEmpty) {
+    return false;
+  }
+  final enumFields = iterateEnumFields(targetType);
+  if (enumFields == null || enumFields.isEmpty) {
+    return false;
+  }
+  final typeSystem = targetType.element.library.typeSystem;
+  final mapKeyType = enumFields
+      .map((f) => f.type)
+      .reduce(typeSystem.leastUpperBound);
+  return !typeSystem.isSubtypeOf(mapKeyType, targetType.promoteNonNullable());
 }
 
 Map<FieldElement, Object?>? _enumMap(

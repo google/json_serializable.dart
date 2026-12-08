@@ -24,6 +24,10 @@
   `genericArgumentFactories` callbacks) while keeping `!` where needed for
   non-nullable type inference.
   ([#1515](https://github.com/google/json_serializable.dart/issues/1515))
+- Support generic `enum` types in `fromJson`, `toJson`, collections, `Map`
+  keys/values, `@JsonValue(null)`, and `JsonKey.unknownEnumValue`, validating
+  `unknownEnumValue` type arguments against the target enum type.
+  ([#1507](https://github.com/google/json_serializable.dart/issues/1507))
 
 ## 6.15.2
 
