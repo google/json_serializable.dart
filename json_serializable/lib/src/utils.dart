@@ -241,12 +241,20 @@ DartType _makeNullable(DartType type, LibraryElement library) {
   );
 }
 
-LibraryElement _currentTargetLibrary() {
-  final library = Zone.current[#_targetLibrary] as LibraryElement?;
-  if (library == null) {
-    throw StateError('typeToCode called outside runWithTargetLibrary');
+String _unscopedTypeToCode(DartType type, {bool forceNullable = false}) {
+  final text = type.getDisplayString();
+  if (forceNullable &&
+      !type.isNullableType &&
+      text != 'dynamic' &&
+      text != 'void') {
+    return '$text?';
   }
-  return library;
+  return text;
+}
+
+String _stripTypeArguments(String code) {
+  final genericStart = code.indexOf('<');
+  return genericStart == -1 ? code : code.substring(0, genericStart);
 }
 
 Never _throwUnresolvable(Element element, LibraryElement library) {
@@ -268,16 +276,24 @@ Never _throwUnresolvable(Element element, LibraryElement library) {
 
 /// Return the Dart code presentation for the given [type].
 ///
-/// When [allowUnresolvable] is `false` (the default, for emitted Dart source),
-/// throws [InvalidGenerationSourceError] if a declaration cannot be referred
-/// to in the target library. Pass `allowUnresolvable: true` when formatting
-/// types for diagnostic error messages.
+/// When called inside [runWithTargetLibrary], qualifies declarations imported
+/// with a prefix and, when [allowUnresolvable] is `false` (the default, for
+/// emitted Dart source), throws [InvalidGenerationSourceError] if a declaration
+/// cannot be referred to in the target library. Pass `allowUnresolvable: true`
+/// when formatting types for diagnostic error messages.
+///
+/// Outside [runWithTargetLibrary] (for example, when `TypeHelper`s from
+/// `package:json_serializable/type_helper.dart` are invoked standalone), falls
+/// back to unqualified formatting.
 String typeToCode(
   DartType type, {
   bool forceNullable = false,
   bool allowUnresolvable = false,
 }) {
-  final library = _currentTargetLibrary();
+  final library = Zone.current[#_targetLibrary] as LibraryElement?;
+  if (library == null) {
+    return _unscopedTypeToCode(type, forceNullable: forceNullable);
+  }
   final target = forceNullable ? _makeNullable(type, library) : type;
   try {
     return typeToSource(
@@ -316,26 +332,34 @@ DartType unwrapTypeParameterAlias(DartType type) {
   }
 }
 
-/// Returns Dart source for referencing static members (such as enum constants)
-/// on [type], preserving any import prefix or non-identity alias.
-///
-/// Unwraps type-parameter aliases and omits type arguments, both of which Dart
-/// forbids on static member access (`class_instantiation_access_to_member`).
-String staticTargetTypeCode(DartType type) {
-  final library = _currentTargetLibrary();
+/// Like [staticTargetTypeCode], but returns `null` if [type] cannot be referred
+/// to in the active target library instead of throwing.
+String? tryStaticTargetTypeCode(DartType type) {
   final unwrapped = unwrapTypeParameterAlias(type).promoteNonNullable();
+  final library = Zone.current[#_targetLibrary] as LibraryElement?;
+  if (library == null) {
+    return _stripTypeArguments(unwrapped.getDisplayString());
+  }
   // Return '' for unresolvable elements so private or unimported type arguments
   // (stripped below) do not fail resolution; if the target itself is
-  // unresolvable, `target` is empty and `typeToCode` throws for it.
+  // unresolvable, `target` is empty and callers can fall back or throw.
   final code = typeToSource(
     unwrapped,
     library: library,
     onUnresolvable: (_) => '',
   );
-  final genericStart = code.indexOf('<');
-  final target = genericStart == -1 ? code : code.substring(0, genericStart);
-  return target.isEmpty ? typeToCode(unwrapped) : target;
+  final target = _stripTypeArguments(code);
+  return target.isEmpty ? null : target;
 }
+
+/// Returns Dart source for referencing static members (such as enum constants)
+/// on [type], preserving any import prefix or non-identity alias.
+///
+/// Unwraps type-parameter aliases and omits type arguments, both of which Dart
+/// forbids on static member access (`class_instantiation_access_to_member`).
+String staticTargetTypeCode(DartType type) =>
+    tryStaticTargetTypeCode(type) ??
+    typeToCode(unwrapTypeParameterAlias(type).promoteNonNullable());
 
 /// Converts [obj] to a Dart code String, properly evaluating [Expression]s
 /// with [DartEmitter] when present.

@@ -9,8 +9,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:code_builder/code_builder.dart';
 import 'package:json_serializable/src/json_serializable_generator.dart';
-import 'package:json_serializable/src/type_helpers/enum_helper.dart';
+import 'package:json_serializable/src/utils.dart';
+import 'package:json_serializable/type_helper.dart';
 import 'package:path/path.dart' as p;
 import 'package:source_gen_test/source_gen_test.dart';
 import 'package:test/test.dart';
@@ -257,4 +259,55 @@ $dynamicOutput
           'stdout:\n${result.stdout}\nstderr:\n${result.stderr}',
     );
   });
+
+  test(
+    'EnumHelper and typeToCode fall back outside runWithTargetLibrary',
+    () async {
+      const source = r'''
+enum SampleEnum { a, b }
+
+class Holder {
+  final SampleEnum value;
+  Holder(this.value);
+}
+''';
+      final reader = await initializeLibraryReader({
+        'sample.dart': source,
+      }, 'sample.dart');
+      final enumType = reader.classes.single.fields.single.type;
+      final addedMembers = <String>[];
+      final context = _StubTypeHelperContext(addedMembers.add);
+
+      final serialized = const EnumHelper().serialize(
+        enumType,
+        refer('instance.value'),
+        context,
+      );
+      expect(serialized, isNotNull);
+      expect(
+        toCodeString(serialized).replaceAll(RegExp(r'\s+'), ''),
+        r'_$SampleEnumEnumMap[instance.value]!',
+      );
+      expect(addedMembers, [
+        '''const _\$SampleEnumEnumMap = {
+  SampleEnum.a: 'a',  SampleEnum.b: 'b',
+};''',
+      ]);
+      expect(typeToCode(enumType), 'SampleEnum');
+      expect(typeToCode(enumType, forceNullable: true), 'SampleEnum?');
+      expect(staticTargetTypeCode(enumType), 'SampleEnum');
+    },
+  );
+}
+
+class _StubTypeHelperContext implements TypeHelperContextWithConfig {
+  final void Function(String) _addMember;
+
+  _StubTypeHelperContext(this._addMember);
+
+  @override
+  void addMember(String memberContent) => _addMember(memberContent);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

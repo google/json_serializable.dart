@@ -12,8 +12,16 @@ import 'package:source_helper/source_helper.dart';
 import 'json_literal_generator.dart';
 import 'utils.dart';
 
-String constMapName(DartType targetType) =>
-    '_\$${targetType.element!.name}EnumMap';
+String constMapName(DartType targetType) {
+  if (targetType.element case final EnumElement enumElement
+      when tryStaticTargetTypeCode(enumElement.thisType) == null) {
+    final aliasName = unwrapTypeParameterAlias(targetType).alias?.element.name;
+    if (aliasName != null) {
+      return '_\$${aliasName}EnumMap';
+    }
+  }
+  return '_\$${targetType.element!.name}EnumMap';
+}
 
 /// If [targetType] is not an enum, return `null`.
 ///
@@ -42,7 +50,12 @@ String? enumValueMapFromType(
 
   if (enumMap == null) return null;
 
-  final enumType = staticTargetTypeCode(targetType);
+  final enumType = switch (targetType.element) {
+    final EnumElement enumElement =>
+      tryStaticTargetTypeCode(enumElement.thisType) ??
+          staticTargetTypeCode(targetType),
+    _ => staticTargetTypeCode(targetType),
+  };
   final items = enumMap.entries
       .map(
         (e) =>

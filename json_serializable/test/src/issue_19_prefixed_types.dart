@@ -14,6 +14,8 @@ class PrefixedNested {
 
 enum PrefixedEnum { a, b }
 
+typedef PrefixedEnumDirectAlias = PrefixedEnum;
+
 enum PrefixedNullableEnum {
   @JsonValue(null)
   none,
@@ -27,6 +29,8 @@ enum HiddenEnum {
 }
 
 typedef PrefixedEnumAlias = HiddenEnum;
+
+typedef PrefixedEnumAlias2 = HiddenEnum;
 
 class _PrivateTypeArg {}
 

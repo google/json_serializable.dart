@@ -851,49 +851,56 @@ class Issue1124PerFieldAndScopeTest<T> extends Issue1124Base {
 }
 
 @ShouldGenerate(r'''
-PrefixedImportsTest _$PrefixedImportsTestFromJson(Map<String, dynamic> json) =>
-    PrefixedImportsTest(
-      nested: issue19_prefix.PrefixedNested.fromJson(
-        json['nested'] as Map<String, dynamic>,
-      ),
-      kind:
-          $enumDecodeNullable(
-            _$PrefixedEnumEnumMap,
-            json['kind'],
-            unknownValue: issue19_prefix.PrefixedEnum.b,
-          ) ??
-          issue19_prefix.PrefixedEnum.a,
-      nullableKind:
-          $enumDecodeNullable(
-            _$PrefixedNullableEnumEnumMap,
-            json['nullableKind'],
-          ) ??
-          issue19_prefix.PrefixedNullableEnum.none,
-      aliasedKind:
-          $enumDecodeNullable(_$HiddenEnumEnumMap, json['aliasedKind']) ??
-          issue19_prefix.PrefixedEnumAlias.none,
-      identityKind: $enumDecode(_$PrefixedEnumEnumMap, json['identityKind']),
-      genericKind:
-          $enumDecodeNullable(
-            _$PrefixedGenericEnumEnumMap,
-            json['genericKind'],
-          ) ??
-          issue19_prefix.PrefixedGenericEnum.privateVal,
-      duration: const issue19_prefix.PrefixedDurationConverter().fromJson(
-        (json['duration'] as num).toInt(),
-      ),
-    )..hiddenAliasField = json['hiddenAliasField'] as String?;
+PrefixedImportsTest _$PrefixedImportsTestFromJson(
+  Map<String, dynamic> json,
+) => PrefixedImportsTest(
+  nested: issue19_prefix.PrefixedNested.fromJson(
+    json['nested'] as Map<String, dynamic>,
+  ),
+  kind:
+      $enumDecodeNullable(
+        _$PrefixedEnumEnumMap,
+        json['kind'],
+        unknownValue: issue19_prefix.PrefixedEnum.b,
+      ) ??
+      issue19_prefix.PrefixedEnum.a,
+  directAliasedKind: $enumDecode(
+    _$PrefixedEnumEnumMap,
+    json['directAliasedKind'],
+  ),
+  nullableKind:
+      $enumDecodeNullable(
+        _$PrefixedNullableEnumEnumMap,
+        json['nullableKind'],
+      ) ??
+      issue19_prefix.PrefixedNullableEnum.none,
+  aliasedKind:
+      $enumDecodeNullable(_$PrefixedEnumAliasEnumMap, json['aliasedKind']) ??
+      issue19_prefix.PrefixedEnumAlias.none,
+  aliasedKind2:
+      $enumDecodeNullable(_$PrefixedEnumAlias2EnumMap, json['aliasedKind2']) ??
+      issue19_prefix.PrefixedEnumAlias2.none,
+  identityKind: $enumDecode(_$PrefixedEnumEnumMap, json['identityKind']),
+  genericKind:
+      $enumDecodeNullable(_$PrefixedGenericEnumEnumMap, json['genericKind']) ??
+      issue19_prefix.PrefixedGenericEnum.privateVal,
+  duration: const issue19_prefix.PrefixedDurationConverter().fromJson(
+    (json['duration'] as num).toInt(),
+  ),
+)..hiddenAliasField = json['hiddenAliasField'] as String?;
 
 Map<String, dynamic> _$PrefixedImportsTestToJson(
   PrefixedImportsTest instance,
 ) => <String, dynamic>{
   'hiddenAliasField': instance.hiddenAliasField,
   'nested': instance.nested,
-  'kind': _$PrefixedEnumEnumMap[instance.kind]!,
+  'kind': _$PrefixedEnumEnumMap[instance.kind],
+  'directAliasedKind': _$PrefixedEnumEnumMap[instance.directAliasedKind],
   'nullableKind': _$PrefixedNullableEnumEnumMap[instance.nullableKind],
-  'aliasedKind': _$HiddenEnumEnumMap[instance.aliasedKind],
-  'identityKind': _$PrefixedEnumEnumMap[instance.identityKind]!,
-  'genericKind': _$PrefixedGenericEnumEnumMap[instance.genericKind]!,
+  'aliasedKind': _$PrefixedEnumAliasEnumMap[instance.aliasedKind],
+  'aliasedKind2': _$PrefixedEnumAlias2EnumMap[instance.aliasedKind2],
+  'identityKind': _$PrefixedEnumEnumMap[instance.identityKind],
+  'genericKind': _$PrefixedGenericEnumEnumMap[instance.genericKind],
   'duration': const issue19_prefix.PrefixedDurationConverter().toJson(
     instance.duration,
   ),
@@ -909,9 +916,14 @@ const _$PrefixedNullableEnumEnumMap = {
   issue19_prefix.PrefixedNullableEnum.some: 'some',
 };
 
-const _$HiddenEnumEnumMap = {
+const _$PrefixedEnumAliasEnumMap = {
   issue19_prefix.PrefixedEnumAlias.none: null,
   issue19_prefix.PrefixedEnumAlias.some: 'some',
+};
+
+const _$PrefixedEnumAlias2EnumMap = {
+  issue19_prefix.PrefixedEnumAlias2.none: null,
+  issue19_prefix.PrefixedEnumAlias2.some: 'some',
 };
 
 const _$PrefixedGenericEnumEnumMap = {
@@ -928,8 +940,10 @@ class PrefixedImportsTest extends issue19_prefix.UnimportedAliasBase {
     unknownEnumValue: issue19_prefix.PrefixedEnum.b,
   )
   final issue19_prefix.PrefixedEnum kind;
+  final issue19_prefix.PrefixedEnumDirectAlias directAliasedKind;
   final issue19_prefix.PrefixedNullableEnum nullableKind;
   final issue19_prefix.PrefixedEnumAlias aliasedKind;
+  final issue19_prefix.PrefixedEnumAlias2 aliasedKind2;
   final IdentityAlias<issue19_prefix.PrefixedEnum> identityKind;
   @JsonKey(defaultValue: issue19_prefix.PrefixedGenericEnum.privateVal)
   final issue19_prefix.PrefixedGenericEnum<Object> genericKind;
@@ -938,8 +952,10 @@ class PrefixedImportsTest extends issue19_prefix.UnimportedAliasBase {
   PrefixedImportsTest({
     required this.nested,
     required this.kind,
+    required this.directAliasedKind,
     required this.nullableKind,
     required this.aliasedKind,
+    required this.aliasedKind2,
     required this.identityKind,
     required this.genericKind,
     required this.duration,
