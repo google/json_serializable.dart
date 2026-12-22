@@ -28,6 +28,10 @@
   converters, and type aliases) in generated code, and report a generation error
   when an emitted type is not imported in the annotated library.
   ([#19](https://github.com/google/json_serializable.dart/issues/19))
+- `createJsonSchema`: nullable types (including collection items and map values)
+  now allow `null` in the generated schema. Fields with
+  `@JsonKey(disallowNullValue: true)` still reject `null`.
+  ([#1626](https://github.com/google/json_serializable.dart/issues/1626))
 
 ## 6.15.2
 
