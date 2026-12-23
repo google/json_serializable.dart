@@ -312,6 +312,51 @@ String typeToCode(
   }
 }
 
+/// Returns the code that refers to [element] in the library being generated,
+/// including its import prefix.
+///
+/// Returns `null` if that library cannot refer to [element], or when called
+/// outside [runWithTargetLibrary].
+String? tryElementToCode(Element element) =>
+    switch (Zone.current[#_targetLibrary]) {
+      final LibraryElement library => tryElementToSource(
+        element,
+        library: library,
+      ),
+      _ => null,
+    };
+
+/// The names a generated `fromJson` function declares around the code for a
+/// field.
+Set<String> fromJsonLocalNames(ClassConfig config) => {
+  'json',
+  if (config.checked) ...{'v', 'val'},
+};
+
+/// The names a generated `toJson` function declares around the code for a
+/// field.
+const toJsonLocalNames = {'instance'};
+
+/// Throws an [InvalidGenerationSourceError] if [code] starts with an import
+/// prefix that is hidden by one of [localNames].
+void checkPrefixNotHidden(
+  String code,
+  Set<String> localNames,
+  FieldElement field,
+) {
+  final name = RegExp(r'^(?:const )?(\w+)\.').firstMatch(code)?.group(1);
+  if (name == null || !localNames.contains(name)) return;
+  if (Zone.current[#_targetLibrary] case final LibraryElement library
+      when library.firstFragment.scope.lookup(name).getter is PrefixElement) {
+    throw InvalidGenerationSourceError(
+      'Cannot refer to `$code` because the import prefix `$name` has the same '
+      'name as a variable in the generated code. Use a different import '
+      'prefix.',
+      element: field,
+    );
+  }
+}
+
 /// Unwraps any leading type alias whose target is a type parameter.
 ///
 /// Dart forbids constructor invocation and static member access on such aliases

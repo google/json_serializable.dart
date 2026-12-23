@@ -41,6 +41,12 @@ class JsonConverterHelper extends TypeHelper<TypeHelperContextWithConfig> {
       return null;
     }
 
+    checkPrefixNotHidden(
+      converter.accessString,
+      toJsonLocalNames,
+      context.fieldElement,
+    );
+
     if (!converter.fieldType.isNullableType && targetType.isNullableType) {
       const converterToJsonName = r'_$JsonConverterToJson';
       context.addMember('''
@@ -79,6 +85,12 @@ Json? $converterToJsonName<Json, Value>(
             converter.jsonType.isNullableType)) {
       return null;
     }
+
+    checkPrefixNotHidden(
+      converter.accessString,
+      fromJsonLocalNames(context.config),
+      context.fieldElement,
+    );
 
     if (!converter.jsonType.isNullableType && targetType.isNullableType) {
       const converterFromJsonName = r'_$JsonConverterFromJson';
@@ -265,7 +277,7 @@ _JsonConvertData? _typeConverterFrom(
     }
 
     return _JsonConvertData.propertyAccess(
-      accessString!,
+      tryElementToCode(annotationElement) ?? accessString!,
       match.jsonType,
       match.fieldType,
     );
@@ -282,8 +294,9 @@ _JsonConvertData? _typeConverterFrom(
   }
 
   if (match.genericTypeArg != null) {
+    final converterElement = match.annotation.type!.element!;
     return _JsonConvertData.genericClass(
-      match.annotation.type!.element!.name!,
+      tryElementToCode(converterElement) ?? converterElement.name!,
       match.genericTypeArg!,
       reviver.accessor,
       match.jsonType,

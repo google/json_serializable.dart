@@ -261,6 +261,15 @@ mixin DecodeHelper implements HelperCore {
     final readValueFunc = jsonKey.readValueFunctionName;
     final patchTriState = usesExplicitJsonNullWhenNonNullField(jsonKey);
 
+    final localNames = fromJsonLocalNames(config);
+    if (defaultValue != null) {
+      checkPrefixNotHidden(defaultValue, localNames, field);
+    }
+    if (readValueFunc != null) {
+      // `readValue` is passed next to the `(v) => ...` closure, not inside it.
+      checkPrefixNotHidden(readValueFunc, localNames.difference({'v'}), field);
+    }
+
     Expression deserialize(
       Expression expression, {
       bool patchPresentValue = false,

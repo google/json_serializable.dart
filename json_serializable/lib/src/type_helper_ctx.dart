@@ -38,10 +38,19 @@ class TypeHelperCtx
   ClassConfig get config => _helperCore.config;
 
   @override
-  ConvertData? get serializeConvertData => _pairFromContext.toJson;
+  ConvertData? get serializeConvertData =>
+      _checkPrefix(_pairFromContext.toJson, toJsonLocalNames);
 
   @override
-  ConvertData? get deserializeConvertData => _pairFromContext.fromJson;
+  ConvertData? get deserializeConvertData =>
+      _checkPrefix(_pairFromContext.fromJson, fromJsonLocalNames(config));
+
+  ConvertData? _checkPrefix(ConvertData? data, Set<String> localNames) {
+    if (data != null) {
+      checkPrefixNotHidden(data.name, localNames, fieldElement);
+    }
+    return data;
+  }
 
   late final _pairFromContext = _ConvertPair(fieldElement, config);
   int _runDepth = 0;
@@ -326,5 +335,9 @@ ConvertData? _convertData(
     }
   }
 
-  return ConvertData(executableElement.qualifiedName, argType, returnType);
+  return ConvertData(
+    tryElementToCode(executableElement) ?? executableElement.qualifiedName,
+    argType,
+    returnType,
+  );
 }

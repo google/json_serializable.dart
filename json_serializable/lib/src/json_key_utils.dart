@@ -188,7 +188,10 @@ KeyConfig _from(FieldElement element, ClassConfig classAnnotation) {
           ? 'const '
           : '';
 
-      return '$invokeConst${functionValue.qualifiedName}()';
+      final functionCode =
+          tryElementToCode(functionValue) ?? functionValue.qualifiedName;
+
+      return '$invokeConst$functionCode()';
     }
 
     final enumFields = iterateEnumFields(annotationType);
@@ -284,9 +287,9 @@ KeyConfig _from(FieldElement element, ClassConfig classAnnotation) {
   String? readValueFunctionName;
   final readValue = fallbackObjRead('readValue');
   if (!readValue.isNull) {
-    readValueFunctionName = readValue.objectValue
-        .toFunctionValue()!
-        .qualifiedName;
+    final readValueFunction = readValue.objectValue.toFunctionValue()!;
+    readValueFunctionName =
+        tryElementToCode(readValueFunction) ?? readValueFunction.qualifiedName;
   }
 
   final ignore = fallbackObjRead('ignore').literalValue as bool?;
