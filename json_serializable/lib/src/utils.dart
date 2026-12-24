@@ -337,6 +337,8 @@ Set<String> fromJsonLocalNames(ClassConfig config) => {
 /// field.
 const toJsonLocalNames = {'instance'};
 
+final _prefixPattern = RegExp(r'^(?:const )?(\w+)\.');
+
 /// Throws an [InvalidGenerationSourceError] if [code] starts with an import
 /// prefix that is hidden by one of [localNames].
 void checkPrefixNotHidden(
@@ -344,7 +346,7 @@ void checkPrefixNotHidden(
   Set<String> localNames,
   FieldElement field,
 ) {
-  final name = RegExp(r'^(?:const )?(\w+)\.').firstMatch(code)?.group(1);
+  final name = _prefixPattern.firstMatch(code)?.group(1);
   if (name == null || !localNames.contains(name)) return;
   if (Zone.current[#_targetLibrary] case final LibraryElement library
       when library.firstFragment.scope.lookup(name).getter is PrefixElement) {
