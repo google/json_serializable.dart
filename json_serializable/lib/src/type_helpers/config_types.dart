@@ -66,6 +66,11 @@ class ClassConfig {
   final bool createJsonSchema;
   final bool dateTimeUtc;
   final bool disallowUnrecognizedKeys;
+
+  /// The rename logic for enums that don't set their own with [JsonEnum].
+  ///
+  /// Can only be set in `build.yaml`.
+  final FieldRename enumFieldRename;
   final bool explicitToJson;
   final FieldRename fieldRename;
   final bool genericArgumentFactories;
@@ -91,11 +96,15 @@ class ClassConfig {
     required this.genericArgumentFactories,
     required this.ignoreUnannotated,
     required this.includeIfNull,
+    this.enumFieldRename = FieldRename.none,
     this.converters = const [],
     this.ctorParams = const [],
   });
 
-  factory ClassConfig.fromJsonSerializable(JsonSerializable config) =>
+  factory ClassConfig.fromJsonSerializable(
+    JsonSerializable config, {
+    FieldRename? enumFieldRename,
+  }) =>
       // #CHANGE WHEN UPDATING json_annotation
       ClassConfig(
         checked: config.checked ?? ClassConfig.defaults.checked,
@@ -114,6 +123,8 @@ class ClassConfig {
             config.createFactory ?? ClassConfig.defaults.createFactory,
         createToJson: config.createToJson ?? ClassConfig.defaults.createToJson,
         dateTimeUtc: config.dateTimeUtc ?? ClassConfig.defaults.dateTimeUtc,
+        enumFieldRename:
+            enumFieldRename ?? ClassConfig.defaults.enumFieldRename,
         ignoreUnannotated:
             config.ignoreUnannotated ?? ClassConfig.defaults.ignoreUnannotated,
         explicitToJson:
@@ -170,25 +181,28 @@ class ClassConfig {
     // TODO typeConverters = []
   );
 
-  ClassConfig copyWith({List<FormalParameterElement>? ctorParams}) =>
-      ClassConfig(
-        anyMap: anyMap,
-        checked: checked,
-        constructor: constructor,
-        createFactory: createFactory,
-        createToJson: createToJson,
-        createFieldMap: createFieldMap,
-        createJsonKeys: createJsonKeys,
-        createPerFieldToJson: createPerFieldToJson,
-        createJsonSchema: createJsonSchema,
-        dateTimeUtc: dateTimeUtc,
-        disallowUnrecognizedKeys: disallowUnrecognizedKeys,
-        explicitToJson: explicitToJson,
-        fieldRename: fieldRename,
-        genericArgumentFactories: genericArgumentFactories,
-        ignoreUnannotated: ignoreUnannotated,
-        includeIfNull: includeIfNull,
-        ctorParams: ctorParams ?? this.ctorParams,
-        converters: converters,
-      );
+  ClassConfig copyWith({
+    FieldRename? enumFieldRename,
+    List<FormalParameterElement>? ctorParams,
+  }) => ClassConfig(
+    anyMap: anyMap,
+    checked: checked,
+    constructor: constructor,
+    createFactory: createFactory,
+    createToJson: createToJson,
+    createFieldMap: createFieldMap,
+    createJsonKeys: createJsonKeys,
+    createPerFieldToJson: createPerFieldToJson,
+    createJsonSchema: createJsonSchema,
+    dateTimeUtc: dateTimeUtc,
+    disallowUnrecognizedKeys: disallowUnrecognizedKeys,
+    enumFieldRename: enumFieldRename ?? this.enumFieldRename,
+    explicitToJson: explicitToJson,
+    fieldRename: fieldRename,
+    genericArgumentFactories: genericArgumentFactories,
+    ignoreUnannotated: ignoreUnannotated,
+    includeIfNull: includeIfNull,
+    ctorParams: ctorParams ?? this.ctorParams,
+    converters: converters,
+  );
 }

@@ -22,14 +22,15 @@ import 'settings.dart';
 Builder jsonPartBuilder({
   String Function(String code, Version languageVersion)? formatOutput,
   JsonSerializable? config,
+  FieldRename? enumFieldRename,
 }) {
-  final settings = Settings(config: config);
+  final settings = Settings(config: config, enumFieldRename: enumFieldRename);
 
   return SharedPartBuilder(
     [
       _UnifiedGenerator([
         JsonSerializableGenerator.fromSettings(settings),
-        const JsonEnumGenerator(),
+        JsonEnumGenerator.fromSettings(settings),
       ]),
       const JsonLiteralGenerator(),
     ],

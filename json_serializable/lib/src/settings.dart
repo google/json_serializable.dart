@@ -52,11 +52,15 @@ class Settings {
   /// If [typeHelpers] is not provided, the built-in helpers are used:
   /// [BigIntHelper], [DateTimeHelper], [DurationHelper], [JsonHelper], and
   /// [UriHelper].
-  Settings({required JsonSerializable? config, List<TypeHelper>? typeHelpers})
-    : config = config != null
-          ? ClassConfig.fromJsonSerializable(config)
-          : ClassConfig.defaults,
-      _typeHelpers = typeHelpers ?? defaultHelpers;
+  Settings({
+    required JsonSerializable? config,
+    FieldRename? enumFieldRename,
+    List<TypeHelper>? typeHelpers,
+  }) : config = ClassConfig.fromJsonSerializable(
+         config ?? const JsonSerializable(),
+         enumFieldRename: enumFieldRename,
+       ),
+       _typeHelpers = typeHelpers ?? defaultHelpers;
 
   /// Creates an instance of [Settings].
   ///

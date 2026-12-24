@@ -41,10 +41,12 @@ bool? enumFieldWithNullInEncodeMap(DartType targetType) {
 
 String? enumValueMapFromType(
   DartType targetType, {
+  required FieldRename enumFieldRename,
   bool nullWithNoAnnotation = false,
 }) {
   final enumMap = _enumMap(
     targetType,
+    enumFieldRename: enumFieldRename,
     nullWithNoAnnotation: nullWithNoAnnotation,
   );
 
@@ -71,8 +73,11 @@ String? enumValueMapFromType(
 /// in JSON, in declaration order.
 ///
 /// Otherwise, `null`.
-List<Object?>? enumEncodedValues(DartType targetType) {
-  final enumMap = _enumMap(targetType);
+List<Object?>? enumEncodedValues(
+  DartType targetType, {
+  required FieldRename enumFieldRename,
+}) {
+  final enumMap = _enumMap(targetType, enumFieldRename: enumFieldRename);
   if (enumMap == null) return null;
   return enumMap.values.toList(growable: false);
 }
@@ -94,6 +99,7 @@ String? enumValueForNull(DartType targetType) {
 
 Map<FieldElement, Object?>? _enumMap(
   DartType targetType, {
+  FieldRename enumFieldRename = FieldRename.none,
   bool nullWithNoAnnotation = false,
 }) {
   final targetTypeElement = targetType.element;
@@ -112,6 +118,7 @@ Map<FieldElement, Object?>? _enumMap(
       field: _generateEntry(
         field: field,
         jsonEnum: jsonEnum,
+        enumFieldRename: enumFieldRename,
         targetType: targetType,
       ),
   };
@@ -120,6 +127,7 @@ Map<FieldElement, Object?>? _enumMap(
 Object? _generateEntry({
   required FieldElement field,
   required JsonEnum jsonEnum,
+  required FieldRename enumFieldRename,
   required DartType targetType,
 }) {
   final annotation = const TypeChecker.typeNamed(
@@ -168,7 +176,12 @@ Object? _generateEntry({
         );
       }
     } else {
-      return encodedFieldName(jsonEnum.fieldRename, field.name!);
+      return encodedFieldName(
+        jsonEnum.fieldRename == FieldRename.none
+            ? enumFieldRename
+            : jsonEnum.fieldRename,
+        field.name!,
+      );
     }
   } else {
     final reader = ConstantReader(annotation);

@@ -81,6 +81,20 @@ serialized value.
 
 <!-- REPLACE tool/readme/readme_examples.dart-enhanced_example -->
 
+To rename the values of every `enum`, set `enum_field_rename` in `build.yaml` –
+[see below](#build-configuration). It applies to every `enum` that is used in
+the generated code of your package, also if the `enum` is from another package.
+`ja:JsonValue`, a `valueField` on `ja:JsonEnum`, and a `fieldRename` other than
+`FieldRename.none` take precedence.
+
+To use the names of the values without a change for one `enum`, annotate it with
+`@JsonEnum(valueField: 'name')`. If the `enum` declares its own `name`, use
+`ja:JsonValue` on each value instead.
+
+The output of `createJsonSchema` can't include the `enum_field_rename` option of
+another package. If you nest a class from a package that sets it, set the
+`fieldRename` of the `enum` in that package.
+
 # Supported types
 
 Out of the box, `json_serializable` supports many common types in the
@@ -206,6 +220,7 @@ targets:
           create_to_json: true
           date_time_utc: false
           disallow_unrecognized_keys: false
+          enum_field_rename: none
           explicit_to_json: false
           field_rename: none
           generic_argument_factories: false

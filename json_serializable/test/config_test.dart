@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:build/build.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:json_serializable/builder.dart';
+import 'package:json_serializable/src/build_yaml_options.dart';
 import 'package:json_serializable/src/json_serializable_generator.dart';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
@@ -95,16 +96,15 @@ void main() {
 
     expect(
       configMap.keys,
-      unorderedEquals(generatorConfigDefaultJson.keys),
+      unorderedEquals(_buildYamlKeys),
       reason:
           'All supported keys are documented. '
           'Did you forget to change README.md?',
     );
 
-    expect(
-      JsonSerializable.fromJson(configMap).toJson(),
-      generatorConfigDefaultJson,
-    );
+    final options = BuildYamlOptions.fromJson(configMap);
+    expect(options.classConfig.toJson(), generatorConfigDefaultJson);
+    expect(options.enumFieldRename, FieldRename.none);
 
     final builder = jsonSerializable(BuilderOptions(configMap));
     expect(builder, isNotNull);
@@ -127,7 +127,7 @@ void main() {
 
   group('invalid config', () {
     test('validated for all supported keys', () {
-      expect(_invalidConfig.keys, generatorConfigDefaultJson.keys);
+      expect(_invalidConfig.keys, _buildYamlKeys);
     });
     for (final entry in _invalidConfig.entries) {
       test(entry.key, () {
@@ -136,7 +136,7 @@ void main() {
 
         String lastLine;
         lastLine = switch (entry.key) {
-          'field_rename' =>
+          'enum_field_rename' || 'field_rename' =>
             '`42` is not one of the supported values: none, kebab, snake, '
                 'pascal, screamingSnake',
           'constructor' =>
@@ -165,6 +165,9 @@ $lastLine''',
   });
 }
 
+final _buildYamlKeys = [...generatorConfigDefaultJson.keys, 'enum_field_rename']
+  ..sort();
+
 // #CHANGE WHEN UPDATING json_annotation
 const _invalidConfig = {
   'any_map': 42,
@@ -178,6 +181,7 @@ const _invalidConfig = {
   'create_to_json': 42,
   'date_time_utc': 42,
   'disallow_unrecognized_keys': 42,
+  'enum_field_rename': 42,
   'explicit_to_json': 42,
   'field_rename': 42,
   'generic_argument_factories': 42,

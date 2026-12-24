@@ -7,6 +7,7 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:code_builder/code_builder.dart' hide FunctionType;
+import 'package:json_annotation/json_annotation.dart';
 import 'package:source_gen/source_gen.dart';
 import 'package:source_helper/source_helper.dart';
 
@@ -30,6 +31,7 @@ mixin SchemaHelper implements HelperCore {
       generatedSchemas,
       seenTypes: {rootType},
       rootType: rootType,
+      rootConfig: config,
     );
 
     final schema = {
@@ -186,6 +188,7 @@ Map<String, dynamic> _generateSchemaForProperties(
   Map<String, Map<String, dynamic>> generatedSchemas, {
   required Set<DartType> seenTypes,
   required DartType rootType,
+  required ClassConfig rootConfig,
 }) {
   final schemaProperties = <String, dynamic>{};
   final required = <String>[];
@@ -198,6 +201,8 @@ Map<String, dynamic> _generateSchemaForProperties(
       generatedSchemas,
       seenTypes: seenTypes,
       rootType: rootType,
+      rootConfig: rootConfig,
+      enumFieldRename: config.enumFieldRename,
     );
 
     if (property.description != null) {
@@ -206,7 +211,11 @@ Map<String, dynamic> _generateSchemaForProperties(
 
     // Default value handling
     if (property.defaultValue != null) {
-      final defaultValue = _defaultValue(property.defaultValue!, property.type);
+      final defaultValue = _defaultValue(
+        property.defaultValue!,
+        property.type,
+        config.enumFieldRename,
+      );
       if (defaultValue != _noMatch) {
         propertySchema['default'] = defaultValue;
       }
@@ -231,6 +240,8 @@ Map<String, dynamic> _getPropertySchema(
   Map<String, Map<String, dynamic>> generatedSchemas, {
   Set<DartType> seenTypes = const {},
   required DartType rootType,
+  required ClassConfig rootConfig,
+  required FieldRename enumFieldRename,
 }) {
   final type = rawType.promoteNonNullable();
   if (seenTypes.contains(type)) {
@@ -276,6 +287,8 @@ Map<String, dynamic> _getPropertySchema(
         generatedSchemas,
         seenTypes: newSeenTypes,
         rootType: rootType,
+        rootConfig: rootConfig,
+        enumFieldRename: enumFieldRename,
       ),
     };
   }
@@ -290,11 +303,13 @@ Map<String, dynamic> _getPropertySchema(
         generatedSchemas,
         seenTypes: newSeenTypes,
         rootType: rootType,
+        rootConfig: rootConfig,
+        enumFieldRename: enumFieldRename,
       ),
     };
   }
 
-  final enumValues = enumEncodedValues(type);
+  final enumValues = enumEncodedValues(type, enumFieldRename: enumFieldRename);
   if (enumValues != null) {
     return {'enum': enumValues};
   }
@@ -305,6 +320,7 @@ Map<String, dynamic> _getPropertySchema(
       generatedSchemas,
       newSeenTypes,
       rootType,
+      rootConfig,
     );
   }
 
@@ -316,6 +332,7 @@ Map<String, dynamic> _generateComplexTypeSchema(
   Map<String, Map<String, dynamic>> generatedSchemas,
   Set<DartType> seenTypes,
   DartType rootType,
+  ClassConfig rootConfig,
 ) {
   final element = type.element;
   final typeName = element.displayName;
@@ -341,6 +358,10 @@ Map<String, dynamic> _generateComplexTypeSchema(
   // - test the generator with a custom, global config!
   var config = ClassConfig.defaults;
   if (annotation != null) {
+    // Another package generates its classes with its own options.
+    if (_packageName(classElement) == _packageName(rootType.element!)) {
+      config = config.copyWith(enumFieldRename: rootConfig.enumFieldRename);
+    }
     config = mergeConfig(
       config,
       ConstantReader(annotation),
@@ -364,12 +385,19 @@ Map<String, dynamic> _generateComplexTypeSchema(
     generatedSchemas,
     seenTypes: seenTypes,
     rootType: rootType,
+    rootConfig: rootConfig,
   );
   generatedSchemas[typeName] = schema;
   return {r'$ref': '#/\$defs/$typeName'};
 }
 
-Object? _defaultValue(DartObject defaultValue, DartType type) {
+String _packageName(Element element) => element.library!.uri.pathSegments.first;
+
+Object? _defaultValue(
+  DartObject defaultValue,
+  DartType type,
+  FieldRename enumFieldRename,
+) {
   if (defaultValue.isNull) {
     return null;
   }
@@ -393,32 +421,41 @@ Object? _defaultValue(DartObject defaultValue, DartType type) {
     _ when effectiveType.isDartCoreBool =>
       defaultValue.toBoolValue() ?? _noMatch,
     _ when coreIterableTypeChecker.isAssignableFromType(effectiveType) =>
-      _iterableDefaultValue(defaultValue, effectiveType),
+      _iterableDefaultValue(defaultValue, effectiveType, enumFieldRename),
     _ when coreMapTypeChecker.isAssignableFromType(effectiveType) =>
-      _mapDefaultValue(defaultValue, effectiveType),
+      _mapDefaultValue(defaultValue, effectiveType, enumFieldRename),
     _ when effectiveType.isEnum => _enumDefaultValue(
       defaultValue,
       effectiveType,
+      enumFieldRename,
     ),
     _ => _noMatch,
   };
 }
 
-Object? _iterableDefaultValue(DartObject defaultValue, DartType type) {
+Object? _iterableDefaultValue(
+  DartObject defaultValue,
+  DartType type,
+  FieldRename enumFieldRename,
+) {
   final items =
       defaultValue.toListValue() ?? defaultValue.toSetValue()?.toList();
   if (items == null) return _noMatch;
   final itemType = coreIterableGenericType(type);
   final result = <Object?>[];
   for (final item in items) {
-    final converted = _defaultValue(item, itemType);
+    final converted = _defaultValue(item, itemType, enumFieldRename);
     if (converted == _noMatch) return _noMatch;
     result.add(converted);
   }
   return result;
 }
 
-Object? _mapDefaultValue(DartObject defaultValue, DartType type) {
+Object? _mapDefaultValue(
+  DartObject defaultValue,
+  DartType type,
+  FieldRename enumFieldRename,
+) {
   final map = defaultValue.toMapValue();
   if (map == null) return _noMatch;
   final typeArgs = type.typeArgumentsOf(coreMapTypeChecker);
@@ -431,18 +468,28 @@ Object? _mapDefaultValue(DartObject defaultValue, DartType type) {
     if (key == null || value == null) return _noMatch;
     final convertedKey =
         key.toStringValue() ??
-        (keyType == null ? _noMatch : _defaultValue(key, keyType));
+        (keyType == null
+            ? _noMatch
+            : _defaultValue(key, keyType, enumFieldRename));
     if (convertedKey == _noMatch || convertedKey == null) return _noMatch;
-    final convertedValue = _defaultValue(value, valueType ?? value.type!);
+    final convertedValue = _defaultValue(
+      value,
+      valueType ?? value.type!,
+      enumFieldRename,
+    );
     if (convertedValue == _noMatch) return _noMatch;
     result['$convertedKey'] = convertedValue;
   }
   return result;
 }
 
-Object? _enumDefaultValue(DartObject defaultValue, DartType type) {
+Object? _enumDefaultValue(
+  DartObject defaultValue,
+  DartType type,
+  FieldRename enumFieldRename,
+) {
   if (defaultValue.getField('index')?.toIntValue() == null) return _noMatch;
-  final values = enumEncodedValues(type);
+  final values = enumEncodedValues(type, enumFieldRename: enumFieldRename);
   if (values == null) return _noMatch;
   return enumValueForDartObject<Object?>(defaultValue, values, (v) => '$v');
 }

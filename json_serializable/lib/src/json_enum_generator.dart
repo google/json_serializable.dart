@@ -8,10 +8,19 @@ import 'package:json_annotation/json_annotation.dart';
 import 'package:source_gen/source_gen.dart';
 
 import 'enum_utils.dart';
+import 'settings.dart';
 import 'utils.dart';
 
 class JsonEnumGenerator extends GeneratorForAnnotation<JsonEnum> {
-  const JsonEnumGenerator() : super(inPackage: 'json_annotation');
+  final FieldRename _enumFieldRename;
+
+  const JsonEnumGenerator()
+    : _enumFieldRename = FieldRename.none,
+      super(inPackage: 'json_annotation');
+
+  JsonEnumGenerator.fromSettings(Settings settings)
+    : _enumFieldRename = settings.config.enumFieldRename,
+      super(inPackage: 'json_annotation');
 
   @override
   List<String> generateForAnnotatedElement(
@@ -28,7 +37,11 @@ class JsonEnumGenerator extends GeneratorForAnnotation<JsonEnum> {
 
     final value = runWithTargetLibrary(
       element.library,
-      () => enumValueMapFromType(element.thisType, nullWithNoAnnotation: true),
+      () => enumValueMapFromType(
+        element.thisType,
+        enumFieldRename: _enumFieldRename,
+        nullWithNoAnnotation: true,
+      ),
     );
 
     return [?value];
