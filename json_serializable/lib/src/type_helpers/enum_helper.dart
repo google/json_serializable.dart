@@ -71,6 +71,14 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
       );
     }
 
+    if (unknownEnumValue != null) {
+      checkPrefixNotHidden(
+        unknownEnumValue,
+        fromJsonLocalNames(context.config),
+        context.fieldElement,
+      );
+    }
+
     var expr = expression;
     if (isMapKey) {
       final encodedValues = enumEncodedValues(targetType);

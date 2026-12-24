@@ -28,6 +28,12 @@
   converters, and type aliases) in generated code, and report a generation error
   when an emitted type is not imported in the annotated library.
   ([#19](https://github.com/google/json_serializable.dart/issues/19))
+- Qualify functions used in `JsonKey.fromJson`, `JsonKey.toJson`,
+  `JsonKey.defaultValue`, and `JsonKey.readValue`, and constants and generic
+  classes used as `JsonConverter` annotations, when they are imported with a
+  prefix. Report an error when the prefix has the same name as a variable in the
+  generated code, such as `json`.
+  ([#1360](https://github.com/google/json_serializable.dart/issues/1360))
 
 ## 6.15.2
 
