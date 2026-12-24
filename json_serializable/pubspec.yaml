@@ -36,6 +36,7 @@ dev_dependencies:
   _json_serial_shared_test:
     path: ../shared_test
   build_runner: ^2.10.5
+  build_test: ^3.5.5
   build_verify: ^3.0.0
   collection: ^1.19.0
   json_schema: ^5.2.2

@@ -25,7 +25,10 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
     Expression expression,
     TypeHelperContextWithConfig context,
   ) {
-    final memberContent = enumValueMapFromType(targetType);
+    final memberContent = enumValueMapFromType(
+      targetType,
+      enumFieldRename: context.config.enumFieldRename,
+    );
 
     if (memberContent == null) {
       return null;
@@ -50,7 +53,10 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
     TypeHelperContextWithConfig context,
     bool defaultProvided,
   ) {
-    final memberContent = enumValueMapFromType(targetType);
+    final memberContent = enumValueMapFromType(
+      targetType,
+      enumFieldRename: context.config.enumFieldRename,
+    );
 
     if (memberContent == null) {
       return null;
@@ -81,7 +87,10 @@ class EnumHelper extends TypeHelper<TypeHelperContextWithConfig> {
 
     var expr = expression;
     if (isMapKey) {
-      final encodedValues = enumEncodedValues(targetType);
+      final encodedValues = enumEncodedValues(
+        targetType,
+        enumFieldRename: context.config.enumFieldRename,
+      );
       if (encodedValues != null && encodedValues.any((v) => v is int)) {
         final keyString = context.config.anyMap
             ? castExpression(expr, 'String')

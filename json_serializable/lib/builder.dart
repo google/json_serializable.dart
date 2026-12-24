@@ -15,6 +15,7 @@ library;
 import 'package:build/build.dart';
 import 'package:json_annotation/json_annotation.dart';
 
+import 'src/build_yaml_options.dart';
 import 'src/json_part_builder.dart';
 
 /// Supports `package:build_runner` creation and configuration of
@@ -28,8 +29,11 @@ Builder jsonSerializable(BuilderOptions options) {
     if (configJson.containsKey('run_only_if_triggered')) {
       configJson = Map.of(configJson)..remove('run_only_if_triggered');
     }
-    final config = JsonSerializable.fromJson(configJson);
-    return jsonPartBuilder(config: config);
+    final buildYamlOptions = BuildYamlOptions.fromJson(configJson);
+    return jsonPartBuilder(
+      config: buildYamlOptions.classConfig,
+      enumFieldRename: buildYamlOptions.enumFieldRename,
+    );
   } on CheckedFromJsonException catch (e) {
     final lines = <String>[
       'Could not parse the options provided for `json_serializable`.',

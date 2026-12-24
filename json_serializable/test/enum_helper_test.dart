@@ -309,5 +309,8 @@ class _StubTypeHelperContext implements TypeHelperContextWithConfig {
   void addMember(String memberContent) => _addMember(memberContent);
 
   @override
+  ClassConfig get config => ClassConfig.defaults;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

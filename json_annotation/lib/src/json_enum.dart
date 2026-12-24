@@ -28,7 +28,8 @@ class JsonEnum {
   /// values.
   ///
   /// With a value [FieldRename.none] (the default), the name of the enum entry
-  /// is used without modification.
+  /// is used without modification, unless `enum_field_rename` is set in
+  /// `build.yaml`.
   ///
   /// See [FieldRename] for details on the other options.
   ///

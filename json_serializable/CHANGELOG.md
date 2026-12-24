@@ -34,6 +34,10 @@
   prefix. Report an error when the prefix has the same name as a variable in the
   generated code, such as `json`.
   ([#1360](https://github.com/google/json_serializable.dart/issues/1360))
+- Add the `enum_field_rename` option to `build.yaml`. It sets the default
+  `fieldRename` for every `enum`, also in the output of `createJsonSchema`. Use
+  `@JsonEnum(valueField: 'name')` to opt out for one `enum`.
+  ([#1021](https://github.com/google/json_serializable.dart/issues/1021))
 
 ## 6.15.2
 

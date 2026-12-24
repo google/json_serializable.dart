@@ -51,7 +51,11 @@ class MapHelper extends TypeHelper<TypeHelperContextWithConfig> {
         context.serialize(keyType, refer(keyParam));
     if (customKeyConverter == null &&
         keyType.isEnum &&
-        (enumEncodedValues(keyType)?.any((v) => v is int) ?? false)) {
+        (enumEncodedValues(
+              keyType,
+              enumFieldRename: context.config.enumFieldRename,
+            )?.any((v) => v is int) ??
+            false)) {
       subKeyValue = subKeyValue!.property('toString').call([]);
     }
     final subKeyValueStr = toCodeString(subKeyValue);
