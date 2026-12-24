@@ -54,6 +54,19 @@ class ListConverter<T> implements JsonConverter<T, List<Object?>> {
   @override
   List<Object?> toJson(T object) => [object];
 }
+
+class ZeroArgConverter extends BoxConverter {
+  const ZeroArgConverter() : super(1);
+}
+
+class ConstBox {
+  final int value;
+  const ConstBox([this.value = 9]);
+  factory ConstBox.fromJson(int json) => ConstBox(json);
+  int toJson() => value;
+}
+
+enum Color { red, green }
 ''';
 
 const _base = r'''
@@ -116,6 +129,7 @@ class PrivateFromJsonBase {
 ''';
 
 const _imports = [
+  "import 'package:collection/collection.dart';",
   "import 'package:json_annotation/json_annotation.dart';",
   "import 'base.dart';",
   "import 'helpers.dart' as h;",
@@ -123,7 +137,7 @@ const _imports = [
 
 const _checkEquals = r'''
 void checkEquals(Object? actual, Object? expected) {
-  if ('$actual' != '$expected') {
+  if (!const DeepCollectionEquality().equals(actual, expected)) {
     throw StateError('Expected $expected, got $actual');
   }
 }
@@ -325,6 +339,27 @@ checkEquals(decoded.toJson(), {'value': [1], 'nullable': [2]});
 ''',
   ),
   CodegenCase(
+    id: 'const_constructor_default',
+    elementName: 'ConstConstructorDefault',
+    declarations: r'''
+@JsonSerializable(createToJson: false)
+class ConstConstructorDefault {
+  @JsonKey(defaultValue: h.ConstBox.new)
+  final h.ConstBox a;
+  ConstConstructorDefault(this.a);
+  factory ConstConstructorDefault.fromJson(Map<String, dynamic> json) =>
+      _$ConstConstructorDefaultFromJson(json);
+}
+''',
+    runtimeCheck: r'''
+checkEquals(ConstConstructorDefault.fromJson({'a': 1}).a.value, 1);
+checkEquals(
+  identical(ConstConstructorDefault.fromJson({}).a, const h.ConstBox()),
+  true,
+);
+''',
+  ),
+  CodegenCase(
     id: 'same_name_in_annotated_library',
     elementName: 'SameName',
     declarations: r'''
@@ -449,6 +484,55 @@ final _hiddenPrefixCases = [
     '@JsonKey(readValue: val.readUnderscored)',
     options: 'checked: true',
   ),
+  _hiddenPrefix(
+    'json',
+    'JsonConstConstructorDefault',
+    '@JsonKey(defaultValue: json.ConstBox.new)',
+    type: 'json.ConstBox',
+  ),
+  _hiddenPrefix(
+    'json',
+    'JsonConverterClass',
+    '@json.ZeroArgConverter()',
+    type: 'json.Box',
+  ),
+  _hiddenPrefix(
+    'json',
+    'JsonGenericConverterClass',
+    '@json.ListConverter<json.Box>()',
+    type: 'json.Box',
+  ),
+  _hiddenPrefix(
+    'json',
+    'JsonUnknownEnumValue',
+    '@JsonKey(unknownEnumValue: json.Color.red)',
+    type: 'json.Color',
+  ),
+  _hiddenPrefix(
+    'v',
+    'CheckedUnknownEnumValue',
+    '@JsonKey(unknownEnumValue: v.Color.red)',
+    type: 'List<v.Color>',
+    options: 'checked: true',
+  ),
+  const CodegenCase(
+    id: 'unused_unknown_enum_value',
+    elementName: 'UnusedUnknownEnumValue',
+    declarations: r'''
+@JsonSerializable(createToJson: false)
+class UnusedUnknownEnumValue {
+  @JsonKey(unknownEnumValue: json.Color.red, fromJson: parse)
+  final json.Color a;
+  UnusedUnknownEnumValue(this.a);
+  factory UnusedUnknownEnumValue.fromJson(Map<String, dynamic> json) =>
+      _$UnusedUnknownEnumValueFromJson(json);
+  static json.Color parse(Object? value) => json.Color.green;
+}
+''',
+    runtimeCheck: r'''
+checkEquals(UnusedUnknownEnumValue.fromJson({'a': ''}).a, json.Color.green);
+''',
+  ),
   const CodegenCase(
     id: 'nested_converter',
     elementName: 'NestedConverter',
@@ -556,6 +640,7 @@ void main() {
     final report = await verifyGeneratorBatch(
       generator: JsonSerializableGenerator(),
       imports: [
+        "import 'package:collection/collection.dart';",
         "import 'package:json_annotation/json_annotation.dart';",
         for (final name in _localNames) "import '$name.dart' as $name;",
       ],
