@@ -1,5 +1,7 @@
 ## 4.12.1-wip
 
+- Annotate `JsonValue` with `@Target({TargetKind.enumValue})`.
+  ([#616](https://github.com/google/json_serializable.dart/issues/616))
 - Require `sdk: ^3.12.0`.
 
 ## 4.12.0
