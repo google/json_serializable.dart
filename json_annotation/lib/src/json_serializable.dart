@@ -184,31 +184,49 @@ class JsonSerializable {
   /// ```dart
   /// @JsonSerializable(genericArgumentFactories: true)
   /// class Response<T> {
-  ///   int status;
-  ///   T value;
+  ///   final int status;
+  ///   final T value;
+  ///
+  ///   Response({required this.status, required this.value});
+  ///
+  ///   factory Response.fromJson(
+  ///     Map<String, dynamic> json,
+  ///     T Function(Object? json) fromJsonT,
+  ///   ) => _$ResponseFromJson(json, fromJsonT);
+  ///
+  ///   Map<String, dynamic> toJson(Object? Function(T value) toJsonT) =>
+  ///       _$ResponseToJson(this, toJsonT);
   /// }
   /// ```
   ///
-  /// Looks like
+  /// looks like
   ///
   /// ```dart
   /// Response<T> _$ResponseFromJson<T>(
   ///   Map<String, dynamic> json,
-  ///   T Function(Object json) fromJsonT,
-  /// ) {
-  ///   return Response<T>()
-  ///     ..status = (json['status'] as num).toInt()
-  ///     ..value = fromJsonT(json['value']);
-  /// }
+  ///   T Function(Object? json) fromJsonT,
+  /// ) => Response<T>(
+  ///   status: (json['status'] as num).toInt(),
+  ///   value: fromJsonT(json['value']),
+  /// );
   ///
   /// Map<String, dynamic> _$ResponseToJson<T>(
   ///   Response<T> instance,
-  ///   Object Function(T value) toJsonT,
-  /// ) =>
-  ///     <String, dynamic>{
-  ///       'status': instance.status,
-  ///       'value': toJsonT(instance.value),
-  ///     };
+  ///   Object? Function(T value) toJsonT,
+  /// ) => <String, dynamic>{
+  ///   'status': instance.status,
+  ///   'value': toJsonT(instance.value),
+  /// };
+  /// ```
+  ///
+  /// Callers provide the conversion functions for each type argument:
+  ///
+  /// ```dart
+  /// final response = Response<User>.fromJson(
+  ///   json,
+  ///   (value) => User.fromJson(value as Map<String, dynamic>),
+  /// );
+  /// final encoded = response.toJson((value) => value.toJson());
   /// ```
   ///
   /// Notes:

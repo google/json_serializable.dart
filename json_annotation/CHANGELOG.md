@@ -1,6 +1,9 @@
 ## 4.12.1-wip
 
 - Require `sdk: ^3.12.0`.
+- Update `JsonSerializable.genericArgumentFactories` docs with null-safe
+  `fromJson`/`toJson` examples.
+  ([#759](https://github.com/google/json_serializable.dart/issues/759))
 
 ## 4.12.0
 
