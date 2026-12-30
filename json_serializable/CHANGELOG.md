@@ -34,6 +34,10 @@
   prefix. Report an error when the prefix has the same name as a variable in the
   generated code, such as `json`.
   ([#1360](https://github.com/google/json_serializable.dart/issues/1360))
+- `createJsonSchema`: nullable types (including collection items and map values)
+  now allow `null` in the generated schema. Fields with
+  `@JsonKey(disallowNullValue: true)` still reject `null`.
+  ([#1626](https://github.com/google/json_serializable.dart/issues/1626))
 
 ## 6.15.2
 
