@@ -65,12 +65,12 @@ KitchenSink _$KitchenSinkFromJson(Map<String, dynamic> json) =>
       )
       ..dynamicIntMap = Map<String, int>.from(json['dynamicIntMap'] as Map)
       ..objectDateTimeMap = (json['objectDateTimeMap'] as Map).map(
-        (k, e) => MapEntry(k as Object, DateTime.parse(e as String)),
+        (k2, e) => MapEntry(k2 as Object, DateTime.parse(e as String)),
       )
       ..nullableSimpleObjectMap =
           (json['nullableSimpleObjectMap'] as Map<String, dynamic>).map(
-            (k, e) => MapEntry(
-              k,
+            (k2, e) => MapEntry(
+              k2,
               e == null
                   ? null
                   : SimpleObject.fromJson(e as Map<String, dynamic>),
@@ -79,11 +79,11 @@ KitchenSink _$KitchenSinkFromJson(Map<String, dynamic> json) =>
       ..crazyComplex = (json['crazyComplex'] as List<dynamic>)
           .map(
             (e) => (e as Map<String, dynamic>?)?.map(
-              (k, e) => MapEntry(
-                k,
+              (k2, e) => MapEntry(
+                k2,
                 (e as Map<String, dynamic>?)?.map(
-                  (k, e) => MapEntry(
-                    k,
+                  (k2, e) => MapEntry(
+                    k2,
                     (e as List<dynamic>?)
                         ?.map(
                           (e) => (e as List<dynamic>?)
@@ -146,17 +146,17 @@ Map<String, dynamic> _$KitchenSinkToJson(
   'stringStringMap': instance.stringStringMap,
   'dynamicIntMap': instance.dynamicIntMap,
   'objectDateTimeMap': instance.objectDateTimeMap.map(
-    (k, e) => MapEntry(k, e.toIso8601String()),
+    (k2, e) => MapEntry(k2, e.toIso8601String()),
   ),
   'nullableSimpleObjectMap': instance.nullableSimpleObjectMap,
   'crazyComplex': instance.crazyComplex
       .map(
         (e) => e?.map(
-          (k, e) => MapEntry(
-            k,
+          (k2, e) => MapEntry(
+            k2,
             e?.map(
-              (k, e) => MapEntry(
-                k,
+              (k2, e) => MapEntry(
+                k2,
                 e
                     ?.map((e) => e?.map((e) => e.toIso8601String()).toList())
                     .toList(),
@@ -189,26 +189,22 @@ $Rec? _$recordConvertNullable<$Rec>(
 JsonConverterTestClass _$JsonConverterTestClassFromJson(
   Map<String, dynamic> json,
 ) => JsonConverterTestClass(
-  const DurationMillisecondConverter().fromJson(
-    (json['duration'] as num?)?.toInt(),
-  ),
+  durationConverter.fromJson((json['duration'] as num?)?.toInt()),
   (json['durationList'] as List<dynamic>)
-      .map(
-        (e) =>
-            const DurationMillisecondConverter().fromJson((e as num?)?.toInt()),
-      )
+      .map((e) => durationConverter.fromJson((e as num?)?.toInt()))
       .toList(),
   const BigIntStringConverter().fromJson(json['bigInt'] as String),
   (json['bigIntMap'] as Map<String, dynamic>).map(
-    (k, e) => MapEntry(k, const BigIntStringConverter().fromJson(e as String)),
+    (k2, e) =>
+        MapEntry(k2, const BigIntStringConverter().fromJson(e as String)),
   ),
   _$JsonConverterFromJson<String, BigInt>(
     json['nullableBigInt'],
     const BigIntStringConverter().fromJson,
   ),
   (json['nullableBigIntMap'] as Map<String, dynamic>).map(
-    (k, e) => MapEntry(
-      k,
+    (k2, e) => MapEntry(
+      k2,
       _$JsonConverterFromJson<String, BigInt>(
         e,
         const BigIntStringConverter().fromJson,
@@ -238,21 +234,19 @@ JsonConverterTestClass _$JsonConverterTestClassFromJson(
 Map<String, dynamic> _$JsonConverterTestClassToJson(
   JsonConverterTestClass instance,
 ) => <String, dynamic>{
-  'duration': const DurationMillisecondConverter().toJson(instance.duration),
-  'durationList': instance.durationList
-      .map(const DurationMillisecondConverter().toJson)
-      .toList(),
+  'duration': durationConverter.toJson(instance.duration),
+  'durationList': instance.durationList.map(durationConverter.toJson).toList(),
   'bigInt': const BigIntStringConverter().toJson(instance.bigInt),
   'bigIntMap': instance.bigIntMap.map(
-    (k, e) => MapEntry(k, const BigIntStringConverter().toJson(e)),
+    (k2, e) => MapEntry(k2, const BigIntStringConverter().toJson(e)),
   ),
   'nullableBigInt': _$JsonConverterToJson<String, BigInt>(
     instance.nullableBigInt,
     const BigIntStringConverter().toJson,
   ),
   'nullableBigIntMap': instance.nullableBigIntMap.map(
-    (k, e) => MapEntry(
-      k,
+    (k2, e) => MapEntry(
+      k2,
       _$JsonConverterToJson<String, BigInt>(
         e,
         const BigIntStringConverter().toJson,
@@ -297,8 +291,8 @@ JsonConverterGeneric<S, T, U> _$JsonConverterGenericFromJson<S, T, U>(
       .map((e) => GenericConverter<T>().fromJson(e as Map<String, dynamic>))
       .toList(),
   (json['itemMap'] as Map<String, dynamic>).map(
-    (k, e) =>
-        MapEntry(k, GenericConverter<U>().fromJson(e as Map<String, dynamic>)),
+    (k2, e) =>
+        MapEntry(k2, GenericConverter<U>().fromJson(e as Map<String, dynamic>)),
   ),
 );
 
@@ -308,6 +302,6 @@ Map<String, dynamic> _$JsonConverterGenericToJson<S, T, U>(
   'item': GenericConverter<S>().toJson(instance.item),
   'itemList': instance.itemList.map(GenericConverter<T>().toJson).toList(),
   'itemMap': instance.itemMap.map(
-    (k, e) => MapEntry(k, GenericConverter<U>().toJson(e)),
+    (k2, e) => MapEntry(k2, GenericConverter<U>().toJson(e)),
   ),
 };

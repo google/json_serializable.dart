@@ -2,11 +2,13 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import 'utils.dart' show collectionParameterName;
+
 /// Name used for closure argument when generating calls to `map`.
-const closureArg = 'e';
+String get closureArg => collectionParameterName('e');
 
 /// Name used for key argument when generating calls to `Map.map`.
-const keyParam = 'k';
+String get keyParam => collectionParameterName('k');
 
 const generatedLocalVarName = 'value';
 

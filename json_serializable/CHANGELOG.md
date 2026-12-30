@@ -34,6 +34,9 @@
   prefix. Report an error when the prefix has the same name as a variable in the
   generated code, such as `json`.
   ([#1360](https://github.com/google/json_serializable.dart/issues/1360))
+- Support constructor arguments in `JsonConverter` annotations, including
+  named arguments, typed collections, and function tear-offs.
+  ([#1373](https://github.com/google/json_serializable.dart/issues/1373))
 
 ## 6.15.2
 
