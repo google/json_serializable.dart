@@ -153,17 +153,17 @@ class _DurationMillisecondConverter implements JsonConverter<Duration, int> {
 }
 
 @ShouldThrow(
-  'Generators with constructor arguments are not supported.',
-  element: 'new',
+  'Unsupported `JsonConverter` argument of type `Symbol`.',
+  element: 'value',
 )
 @JsonSerializable()
-@_ConverterWithCtorParams(42)
 class JsonConverterCtorParams {
+  @_ConverterWithCtorParams(#unsupported)
   late Duration value;
 }
 
 class _ConverterWithCtorParams implements JsonConverter<Duration, int> {
-  final int param;
+  final Object param;
 
   const _ConverterWithCtorParams(this.param);
 

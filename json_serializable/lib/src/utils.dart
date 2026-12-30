@@ -326,6 +326,18 @@ String? tryElementToCode(Element element) =>
       _ => null,
     };
 
+/// Keep import prefixes in converter arguments visible inside map callbacks.
+String collectionParameterName(String base) {
+  var name = base;
+  if (Zone.current[#_targetLibrary] case final LibraryElement library) {
+    final scope = library.firstFragment.scope;
+    for (var i = 2; scope.lookup(name).getter is PrefixElement; i++) {
+      name = '$base$i';
+    }
+  }
+  return name;
+}
+
 /// The names a generated `fromJson` function declares around the code for a
 /// field.
 Set<String> fromJsonLocalNames(ClassConfig config) => {

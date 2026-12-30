@@ -104,14 +104,14 @@ KitchenSink _$KitchenSinkFromJson(Map json) => $checkedCreate(
     $checkedConvert(
       'objectDateTimeMap',
       (v) => val.objectDateTimeMap = (v as Map).map(
-        (k, e) => MapEntry(k as Object, DateTime.parse(e as String)),
+        (k2, e) => MapEntry(k2 as Object, DateTime.parse(e as String)),
       ),
     );
     $checkedConvert(
       'nullableSimpleObjectMap',
       (v) => val.nullableSimpleObjectMap = (v as Map).map(
-        (k, e) => MapEntry(
-          k as String,
+        (k2, e) => MapEntry(
+          k2 as String,
           e == null ? null : SimpleObject.fromJson(e as Map),
         ),
       ),
@@ -121,11 +121,11 @@ KitchenSink _$KitchenSinkFromJson(Map json) => $checkedCreate(
       (v) => val.crazyComplex = (v as List<dynamic>)
           .map(
             (e) => (e as Map?)?.map(
-              (k, e) => MapEntry(
-                k as String,
+              (k2, e) => MapEntry(
+                k2 as String,
                 (e as Map?)?.map(
-                  (k, e) => MapEntry(
-                    k as String,
+                  (k2, e) => MapEntry(
+                    k2 as String,
                     (e as List<dynamic>?)
                         ?.map(
                           (e) => (e as List<dynamic>?)
@@ -209,17 +209,17 @@ Map<String, dynamic> _$KitchenSinkToJson(
   'stringStringMap': instance.stringStringMap,
   'dynamicIntMap': instance.dynamicIntMap,
   'objectDateTimeMap': instance.objectDateTimeMap.map(
-    (k, e) => MapEntry(k, e.toIso8601String()),
+    (k2, e) => MapEntry(k2, e.toIso8601String()),
   ),
   'nullableSimpleObjectMap': instance.nullableSimpleObjectMap,
   'crazyComplex': instance.crazyComplex
       .map(
         (e) => e?.map(
-          (k, e) => MapEntry(
-            k,
+          (k2, e) => MapEntry(
+            k2,
             e?.map(
-              (k, e) => MapEntry(
-                k,
+              (k2, e) => MapEntry(
+                k2,
                 e
                     ?.map((e) => e?.map((e) => e.toIso8601String()).toList())
                     .toList(),
@@ -255,17 +255,12 @@ JsonConverterTestClass _$JsonConverterTestClassFromJson(
   final val = JsonConverterTestClass(
     $checkedConvert(
       'duration',
-      (v) =>
-          const DurationMillisecondConverter().fromJson((v as num?)?.toInt()),
+      (v) => durationConverter.fromJson((v as num?)?.toInt()),
     ),
     $checkedConvert(
       'durationList',
       (v) => (v as List<dynamic>)
-          .map(
-            (e) => const DurationMillisecondConverter().fromJson(
-              (e as num?)?.toInt(),
-            ),
-          )
+          .map((e) => durationConverter.fromJson((e as num?)?.toInt()))
           .toList(),
     ),
     $checkedConvert(
@@ -275,8 +270,8 @@ JsonConverterTestClass _$JsonConverterTestClassFromJson(
     $checkedConvert(
       'bigIntMap',
       (v) => (v as Map).map(
-        (k, e) => MapEntry(
-          k as String,
+        (k2, e) => MapEntry(
+          k2 as String,
           const BigIntStringConverter().fromJson(e as String),
         ),
       ),
@@ -291,8 +286,8 @@ JsonConverterTestClass _$JsonConverterTestClassFromJson(
     $checkedConvert(
       'nullableBigIntMap',
       (v) => (v as Map).map(
-        (k, e) => MapEntry(
-          k as String,
+        (k2, e) => MapEntry(
+          k2 as String,
           _$JsonConverterFromJson<String, BigInt>(
             e,
             const BigIntStringConverter().fromJson,
@@ -341,21 +336,19 @@ JsonConverterTestClass _$JsonConverterTestClassFromJson(
 Map<String, dynamic> _$JsonConverterTestClassToJson(
   JsonConverterTestClass instance,
 ) => <String, dynamic>{
-  'duration': const DurationMillisecondConverter().toJson(instance.duration),
-  'durationList': instance.durationList
-      .map(const DurationMillisecondConverter().toJson)
-      .toList(),
+  'duration': durationConverter.toJson(instance.duration),
+  'durationList': instance.durationList.map(durationConverter.toJson).toList(),
   'bigInt': const BigIntStringConverter().toJson(instance.bigInt),
   'bigIntMap': instance.bigIntMap.map(
-    (k, e) => MapEntry(k, const BigIntStringConverter().toJson(e)),
+    (k2, e) => MapEntry(k2, const BigIntStringConverter().toJson(e)),
   ),
   'nullableBigInt': _$JsonConverterToJson<String, BigInt>(
     instance.nullableBigInt,
     const BigIntStringConverter().toJson,
   ),
   'nullableBigIntMap': instance.nullableBigIntMap.map(
-    (k, e) => MapEntry(
-      k,
+    (k2, e) => MapEntry(
+      k2,
       _$JsonConverterToJson<String, BigInt>(
         e,
         const BigIntStringConverter().toJson,
@@ -409,8 +402,8 @@ JsonConverterGeneric<S, T, U> _$JsonConverterGenericFromJson<S, T, U>(
     $checkedConvert(
       'itemMap',
       (v) => (v as Map).map(
-        (k, e) => MapEntry(
-          k as String,
+        (k2, e) => MapEntry(
+          k2 as String,
           GenericConverter<U>().fromJson(e as Map<String, dynamic>),
         ),
       ),
@@ -425,6 +418,6 @@ Map<String, dynamic> _$JsonConverterGenericToJson<S, T, U>(
   'item': GenericConverter<S>().toJson(instance.item),
   'itemList': instance.itemList.map(GenericConverter<T>().toJson).toList(),
   'itemMap': instance.itemMap.map(
-    (k, e) => MapEntry(k, GenericConverter<U>().toJson(e)),
+    (k2, e) => MapEntry(k2, GenericConverter<U>().toJson(e)),
   ),
 };

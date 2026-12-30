@@ -2,10 +2,11 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import 'package:analyzer/dart/analysis/utilities.dart' show parseString;
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
-import 'package:code_builder/code_builder.dart' hide RecordType;
+import 'package:code_builder/code_builder.dart' hide FunctionType, RecordType;
 import 'package:json_annotation/json_annotation.dart';
 import 'package:source_gen/source_gen.dart';
 import 'package:source_helper/source_helper.dart';
@@ -41,11 +42,7 @@ class JsonConverterHelper extends TypeHelper<TypeHelperContextWithConfig> {
       return null;
     }
 
-    checkPrefixNotHidden(
-      converter.accessString,
-      toJsonLocalNames,
-      context.fieldElement,
-    );
+    converter.checkPrefixes(toJsonLocalNames, context.fieldElement);
 
     if (!converter.fieldType.isNullableType && targetType.isNullableType) {
       const converterToJsonName = r'_$JsonConverterToJson';
@@ -86,8 +83,7 @@ Json? $converterToJsonName<Json, Value>(
       return null;
     }
 
-    checkPrefixNotHidden(
-      converter.accessString,
+    converter.checkPrefixes(
       fromJsonLocalNames(context.config),
       context.fieldElement,
     );
@@ -147,32 +143,22 @@ class _JsonConvertData {
   final DartType jsonType;
   final DartType fieldType;
   final bool isGeneric;
+  final Set<String> references;
 
-  _JsonConvertData.className(
-    String className,
-    String accessor,
-    this.jsonType,
-    this.fieldType,
-  ) : accessString = 'const $className${_withAccessor(accessor)}()',
-      isGeneric = false;
-
-  _JsonConvertData.genericClass(
-    String className,
-    String genericTypeArg,
-    String accessor,
-    this.jsonType,
-    this.fieldType,
-  ) : accessString = '$className<$genericTypeArg>${_withAccessor(accessor)}()',
-      isGeneric = true;
-
-  _JsonConvertData.propertyAccess(
+  _JsonConvertData(
     this.accessString,
     this.jsonType,
-    this.fieldType,
-  ) : isGeneric = false;
+    this.fieldType, {
+    this.isGeneric = false,
+    this.references = const {},
+  });
 
-  static String _withAccessor(String accessor) =>
-      accessor.isEmpty ? '' : '.$accessor';
+  void checkPrefixes(Set<String> localNames, FieldElement field) {
+    checkPrefixNotHidden(accessString, localNames, field);
+    for (final name in references) {
+      checkPrefixNotHidden(name, localNames, field);
+    }
+  }
 }
 
 /// If there is no converter for the params, return `null`.
@@ -212,35 +198,29 @@ _JsonConvertData? _typeConverter(
       .whereType<_ConverterMatch>()
       .toList();
 
-  var matchingAnnotations = <_ConverterMatch>[];
   for (final field in fieldHierarchyFor(ctx.fieldElement)) {
-    matchingAnnotations = converterMatches(
-      field.getter?.metadata.annotations ?? [],
-    );
-    if (matchingAnnotations.isNotEmpty) break;
-    matchingAnnotations = converterMatches(field.metadata.annotations);
-    if (matchingAnnotations.isNotEmpty) break;
-  }
-
-  if (matchingAnnotations.isEmpty) {
-    matchingAnnotations = converterMatches(
-      ctx.classElement.metadata.annotations,
-    );
-
-    if (matchingAnnotations.isEmpty) {
-      matchingAnnotations = ctx.config.converters
-          .map((e) => _compatibleMatch(targetType, null, e))
-          .whereType<_ConverterMatch>()
-          .toList();
+    for (final element in [field.getter, field].nonNulls) {
+      final matches = converterMatches(element.metadata.annotations);
+      if (matches.isNotEmpty) {
+        return _typeConverterFrom(matches, targetType, element);
+      }
     }
   }
 
-  return _typeConverterFrom(matchingAnnotations, targetType);
+  var matches = converterMatches(ctx.classElement.metadata.annotations);
+  if (matches.isEmpty) {
+    matches = ctx.config.converters
+        .map((e) => _compatibleMatch(targetType, null, e))
+        .whereType<_ConverterMatch>()
+        .toList();
+  }
+  return _typeConverterFrom(matches, targetType, ctx.classElement);
 }
 
 _JsonConvertData? _typeConverterFrom(
   List<_ConverterMatch> matchingAnnotations,
   DartType targetType,
+  Element annotatedElement,
 ) {
   if (matchingAnnotations.isEmpty) {
     return null;
@@ -276,39 +256,168 @@ _JsonConvertData? _typeConverterFrom(
       accessString = '${enclosing.name}.$accessString';
     }
 
-    return _JsonConvertData.propertyAccess(
+    return _JsonConvertData(
       tryElementToCode(annotationElement) ?? accessString!,
       match.jsonType,
       match.fieldType,
     );
   }
 
-  final reviver = ConstantReader(match.annotation).revive();
-
-  if (reviver.namedArguments.isNotEmpty ||
-      reviver.positionalArguments.isNotEmpty) {
-    throw InvalidGenerationSourceError(
-      'Generators with constructor arguments are not supported.',
-      element: match.elementAnnotation?.element,
-    );
-  }
-
-  if (match.genericTypeArg != null) {
-    final converterElement = match.annotation.type!.element!;
-    return _JsonConvertData.genericClass(
-      tryElementToCode(converterElement) ?? converterElement.name!,
-      match.genericTypeArg!,
-      reviver.accessor,
-      match.jsonType,
-      match.fieldType,
-    );
-  }
-
-  return _JsonConvertData.className(
-    typeToCode(match.annotation.type!),
-    reviver.accessor,
+  final builder = _ConverterExpression(annotatedElement);
+  final converter = builder.instance(match.annotation, match.genericTypeArg);
+  return _JsonConvertData(
+    toCodeString(converter),
     match.jsonType,
     match.fieldType,
+    isGeneric: match.genericTypeArg != null,
+    references: builder.references,
+  );
+}
+
+/// Rebuilds the converter and its arguments in the importing library's scope.
+class _ConverterExpression {
+  final Element element;
+  final references = <String>{};
+
+  _ConverterExpression(this.element);
+
+  // A prefix can be hidden even when it only occurs inside a nested argument.
+  Reference _reference(String name) {
+    if (name.contains('.')) references.add(name);
+    return refer(name);
+  }
+
+  Reference? _preset(DartObject object) {
+    if (object.variable case PropertyInducingElement(getter: final getter?)) {
+      if (tryElementToCode(getter) case final name?) return _reference(name);
+    }
+    return null;
+  }
+
+  Expression instance(DartObject object, [String? genericTypeArg]) {
+    if (genericTypeArg == null) {
+      if (_preset(object) case final name?) return name;
+    }
+    final revived = ConstantReader(object).revive();
+
+    // A preset already names the complete object. A generic converter using
+    // a model type parameter still needs a fresh, non-const instance.
+    if (revived.source.fragment.isEmpty && genericTypeArg == null) {
+      final library = (object.type! as InterfaceType).element.library;
+      final getter = switch (revived.accessor.split('.')) {
+        [final name] => library.getGetter(name),
+        [final owner, final name] => library.getClass(owner)?.getGetter(name),
+        _ => null,
+      };
+      if (getter != null) {
+        if (tryElementToCode(getter) case final name?) return _reference(name);
+      }
+    }
+
+    final invocation = object.constructorInvocation;
+    if (invocation == null) _unsupported(object);
+    // A redirecting factory can return a private implementation class.
+    // Use the constructor's declared type to keep the factory visible.
+    final type = invocation.constructor.returnType;
+    final name = invocation.constructor.name!;
+    final positional = invocation.positionalArguments.map(_argument);
+    final named = invocation.namedArguments.map(
+      (key, value) => MapEntry(key, _argument(value)),
+    );
+    if (genericTypeArg != null) {
+      final converter = TypeReference(
+        (b) => b
+          ..symbol = tryElementToCode(type.element) ?? type.element.name!
+          ..types.add(refer(genericTypeArg)),
+      );
+      return name == 'new'
+          ? converter.newInstance(positional, named)
+          : converter.newInstanceNamed(name, positional, named);
+    }
+    final converter = _reference(typeToCode(type));
+    return name == 'new'
+        ? converter.constInstance(positional, named)
+        : converter.constInstanceNamed(name, positional, named);
+  }
+
+  Expression _argument(DartObject? value) {
+    if (value == null || value.isNull) return literalNull;
+    if (_preset(value) case final name?) return name;
+    if (value.toStringValue() case final text?) {
+      return escapedStringLiteral(text);
+    }
+    if (value.toBoolValue() case final flag?) return literalBool(flag);
+    if (value.toIntValue() case final number?) return literalNum(number);
+    if (value.toDoubleValue() case final number?) {
+      if (number.isFinite) return literalNum(number);
+      return refer('double').property(
+        number.isNaN
+            ? 'nan'
+            : number.isNegative
+            ? 'negativeInfinity'
+            : 'infinity',
+      );
+    }
+    if (value.toTypeValue() case final type?) {
+      return _reference(typeToCode(type));
+    }
+    if (value.toFunctionValue() case final function?) {
+      final name = tryElementToCode(function);
+      if (name == null) _unsupported(value);
+      if (function is ConstructorElement) {
+        final type = (value.type! as FunctionType).returnType;
+        return _reference(typeToCode(type)).property(function.name!);
+      }
+      // The analyzer exposes the declaration but not the type arguments of
+      // an instantiated generic function. A named const is handled above.
+      if (value.type case FunctionType(
+        typeParameters: [],
+      ) when function.typeParameters.isNotEmpty) {
+        _unsupported(value);
+      }
+      return _reference(name);
+    }
+    if (value.toRecordValue() case final record?) {
+      return literalConstRecord(
+        record.positional.map(_argument).toList(),
+        record.named.map((key, item) => MapEntry(key, _argument(item))),
+      );
+    }
+
+    final type = value.type;
+    if (type is! InterfaceType || value.toSymbolValue() != null) {
+      _unsupported(value);
+    }
+
+    Reference arg(int index) =>
+        _reference(typeToCode(type.typeArguments[index]));
+    if (value.toListValue() case final items?) {
+      return literalConstList(items.map(_argument).toList(), arg(0));
+    }
+    if (value.toSetValue() case final items?) {
+      // Preserve the element type even for an empty set, where {} is a map.
+      return literalConstSet(items.map(_argument).toSet(), arg(0));
+    }
+    if (value.toMapValue() case final items?) {
+      return literalConstMap(
+        items.map((key, item) => MapEntry(_argument(key), _argument(item))),
+        arg(0),
+        arg(1),
+      );
+    }
+    if (type.element case final EnumElement enumeration) {
+      final index = value.getField('index')!.toIntValue()!;
+      return _reference(
+        staticTargetTypeCode(type),
+      ).property(enumeration.constants[index].name!);
+    }
+    if (value.constructorInvocation != null) return instance(value);
+    _unsupported(value);
+  }
+
+  Never _unsupported(DartObject value) => throw InvalidGenerationSourceError(
+    'Unsupported `JsonConverter` argument of type `${value.type}`.',
+    element: element,
   );
 }
 
@@ -364,12 +473,7 @@ _ConverterMatch? _compatibleMatch(
   }
 
   if (converterClassElement.typeParameters.isNotEmpty) {
-    final hasExplicitTypeArgs = annotation == null
-        ? constantType.typeArguments.every((t) => t is! DynamicType)
-        : annotation.element is PropertyAccessorElement
-        ? constantType.typeArguments.every((t) => t is! DynamicType)
-        : annotation.toSource().contains('<');
-    if (hasExplicitTypeArgs) {
+    if (_useInstantiatedType(annotation, constantType)) {
       final instantiatedSuper = constantType.allSupertypes
           .where((e) => _jsonConverterChecker.isExactly(e.element))
           .singleOrNull;
@@ -432,6 +536,25 @@ _ConverterMatch? _compatibleMatch(
   }
 
   return null;
+}
+
+bool _useInstantiatedType(ElementAnnotation? annotation, InterfaceType type) {
+  final concrete = type.typeArguments.every((t) => t is! DynamicType);
+  if (annotation == null || annotation.element is PropertyAccessorElement) {
+    return concrete;
+  }
+
+  // ElementAnnotation doesn't expose its syntax tree. A '<' in an argument
+  // (such as a string or a typed collection) is not a type argument.
+  final unit = parseString(
+    content: '${annotation.toSource()} class C {}',
+    throwIfDiagnostics: false,
+  ).unit;
+  final node = unit.declarations.single.metadata.single;
+  // Constructor arguments can infer a concrete type even without an explicit
+  // type argument list. Preserve the existing fallback for bare converters.
+  return node.typeArguments != null ||
+      (concrete && (node.arguments?.arguments.isNotEmpty ?? false));
 }
 
 TypeParameterType? _matchGenericTypeParam(

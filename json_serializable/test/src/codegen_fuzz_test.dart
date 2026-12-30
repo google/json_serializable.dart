@@ -728,6 +728,17 @@ const _featureSpecs = <_FeatureSpec>[
     secondParamType: 'CustomVal?',
   ),
   _FeatureSpec(
+    key: 'converterWithCtorArgs',
+    classAnnotationExtra: 'converters: [CtorArgConverter(5)],',
+    fieldDeclarations: '''
+  final CustomVal firstValue;
+  @CtorArgConverter(10)
+  final CustomVal? secondValue;
+''',
+    sampleArgs: 'const CustomVal(12), const CustomVal(14)',
+    secondParamType: 'CustomVal?',
+  ),
+  _FeatureSpec(
     key: 'classConverter',
     classAnnotationExtra: 'converters: [CustomValConverter()],',
     fieldDeclarations: '''
@@ -1403,19 +1414,6 @@ class DuplicateConvertersCase {
     expectedError: 'Found more than one matching converter for `CustomVal`.',
   ),
   CodegenCase(
-    id: 'neg_converter_with_ctor_args',
-    elementName: 'ConverterWithCtorArgsCase',
-    declarations: '''
-@CtorArgConverter(5)
-@JsonSerializable()
-class ConverterWithCtorArgsCase {
-  final CustomVal val;
-  ConverterWithCtorArgsCase(this.val);
-}
-''',
-    expectedError: 'Generators with constructor arguments are not supported.',
-  ),
-  CodegenCase(
     id: 'neg_converter_multi_type_params',
     elementName: 'ConverterMultiTypeParamsCase',
     declarations: '''
@@ -2060,7 +2058,7 @@ export 'package:json_annotation/json_annotation.dart'
 
       test('slice 4: negative expectedError diagnostic contracts', () async {
         final cases = _buildNegativeDiagnosticCases();
-        expect(cases.length, 36);
+        expect(cases.length, 35);
 
         final report = await verifyGeneratorBatch(
           generator: JsonSerializableGenerator(),

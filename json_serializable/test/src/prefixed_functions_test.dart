@@ -62,11 +62,66 @@ class ZeroArgConverter extends BoxConverter {
 class ConstBox {
   final int value;
   const ConstBox([this.value = 9]);
+  const factory ConstBox.fixed(int value) = _FixedBox;
   factory ConstBox.fromJson(int json) => ConstBox(json);
   int toJson() => value;
 }
 
+class _FixedBox extends ConstBox {
+  const _FixedBox(int value) : super(value);
+}
+
 enum Color { red, green }
+
+class Decode<T> implements JsonConverter<List<T>, List<Object?>> {
+  const Decode.named(this.tag, this.tags, {required this.options});
+
+  final String tag;
+  final Set<Color> tags;
+  final Map<Color, List<ConstBox>> options;
+
+  @override
+  List<T> fromJson(List<Object?> json) {
+    if (tags.isNotEmpty || tag != json.first ||
+        options[Color.green]!.single.value != json[1]) {
+      throw StateError('Invalid converter arguments');
+    }
+    return json.skip(2).cast<T>().toList();
+  }
+
+  @override
+  List<Object?> toJson(List<T> object) =>
+      [tag, options[Color.green]!.single.value, ...object];
+}
+
+int unbox(ConstBox value) => value.value;
+
+class ListCodec<T> implements JsonConverter<List<T>?, int?> {
+  const ListCodec(this.decode, this.encode);
+  final T Function(int) decode;
+  final int Function(T) encode;
+
+  @override
+  List<T>? fromJson(int? json) => json == null ? null : [decode(json)];
+
+  @override
+  int? toJson(List<T>? object) => object == null ? null : encode(object.single);
+}
+
+class BoxCodec implements JsonConverter<Box, String> {
+  const BoxCodec(this.read, this.write, {required this.config});
+
+  final int Function(Object?) read;
+  final String Function(int) write;
+  final (bool, {double scale, int? offset}) config;
+
+  @override
+  Box fromJson(String json) =>
+      Box(config.$1 ? read(json) + (config.offset ?? 0) : 0);
+
+  @override
+  String toJson(Box object) => write((object.value * config.scale).toInt());
+}
 ''';
 
 const _base = r'''
@@ -133,6 +188,7 @@ const _imports = [
   "import 'package:json_annotation/json_annotation.dart';",
   "import 'base.dart';",
   "import 'helpers.dart' as h;",
+  "import 'presets.dart' as presets show Box, boxConverter;",
 ];
 
 const _checkEquals = r'''
@@ -316,6 +372,84 @@ checkEquals(decoded.toJson(), {'topLevel': 101, 'nullable': 102, 'static': 13});
 ''',
   ),
   CodegenCase(
+    id: 'converter_arguments',
+    elementName: 'ConverterArguments',
+    declarations: r'''
+typedef BoxListCodec = h.ListCodec<h.ConstBox>;
+
+@JsonSerializable(converters: [h.Statics.converter, presets.boxConverter])
+class ConverterArguments<T> {
+  // ignore: inference_failure_on_instance_creation
+  @h.Decode.named('<', <h.Color>{}, options: {
+    h.Color.green: [h.ConstBox.fixed(2)],
+  })
+  final List<T> values;
+
+  @h.Decode<int>.named('int', <h.Color>{}, options: {
+    h.Color.green: [h.ConstBox(3)],
+  })
+  final List<int> numbers;
+
+  // The '<' and collection type arguments belong to the arguments.
+  // ignore: inference_failure_on_instance_creation
+  @h.Decode.named('<', <h.Color>{}, options: {})
+  final List<dynamic> plain;
+
+  @h.BoxCodec(h.parseInt, h.Statics.write,
+      config: (true, scale: 2.0, offset: null))
+  final h.Box parsed;
+
+  final h.Box preset;
+  final presets.Box importedPreset;
+
+  @h.ListCodec<h.ConstBox>(h.ConstBox.fromJson, h.unbox)
+  final List<h.ConstBox>? boxed;
+  @h.ListCodec(h.ConstBox.fromJson, h.unbox)
+  final List<h.ConstBox>? inferred;
+  @BoxListCodec(h.ConstBox.fromJson, h.unbox)
+  final List<h.ConstBox>? aliased;
+
+  ConverterArguments(this.values, this.numbers, this.plain, this.parsed,
+      this.preset, this.importedPreset, this.boxed, this.inferred, this.aliased);
+
+  factory ConverterArguments.fromJson(Map<String, dynamic> json) =>
+      _$ConverterArgumentsFromJson(json);
+  Map<String, dynamic> toJson() => _$ConverterArgumentsToJson(this);
+}
+''',
+    runtimeCheck: r'''
+final decoded = ConverterArguments<String>.fromJson({
+  'values': ['<', 2, 'hello'],
+  'numbers': ['int', 3, 4],
+  'plain': [1, 2],
+  'parsed': '5',
+  'preset': 17,
+  'importedPreset': 201,
+  'boxed': 4,
+  'inferred': 8,
+  'aliased': 9,
+});
+checkEquals(decoded.values, ['hello']);
+checkEquals(decoded.numbers, [4]);
+checkEquals(decoded.plain, [1, 2]);
+checkEquals(decoded.parsed.value, 5);
+checkEquals(decoded.preset.value, 7);
+checkEquals(decoded.importedPreset.value, 101);
+checkEquals(decoded.boxed?.single.value, 4);
+checkEquals(decoded.toJson(), {
+  'values': ['<', 2, 'hello'],
+  'numbers': ['int', 3, 4],
+  'plain': [1, 2],
+  'parsed': '10',
+  'preset': 17,
+  'importedPreset': 201,
+  'boxed': 4,
+  'inferred': 8,
+  'aliased': 9,
+});
+''',
+  ),
+  CodegenCase(
     id: 'generic_converter',
     elementName: 'GenericConverter',
     declarations: r'''
@@ -424,7 +558,7 @@ checkEquals((UnreachableUnused()..value = 1).toJson(), {'value': '1'});
   ),
 ];
 
-const _localNames = ['json', 'instance', 'v', 'val', 'e', 'value'];
+const _localNames = ['json', 'instance', 'v', 'val', 'e', 'k', 'value'];
 
 CodegenCase _hiddenPrefix(
   String prefix,
@@ -448,6 +582,13 @@ class $elementName {
 );
 
 final _hiddenPrefixCases = [
+  _hiddenPrefix(
+    'json',
+    'HiddenConverterArgument',
+    '@v.BoxCodec(json.parseInt, v.Statics.write, '
+        'config: (true, scale: 1.0, offset: null))',
+    type: 'v.Box',
+  ),
   _hiddenPrefix('json', 'JsonFrom', '@JsonKey(fromJson: json.parseInt)'),
   _hiddenPrefix(
     'json',
@@ -550,6 +691,35 @@ class NestedConverter {
     runtimeCheck: r'''
 checkEquals(NestedConverter.fromJson({'a': [102]}).a.single.value, 2);
 checkEquals(NestedConverter([value.Box(2)]).toJson(), {'a': [102]});
+''',
+  ),
+  const CodegenCase(
+    id: 'collection_converter_arguments',
+    elementName: 'CollectionArguments',
+    declarations: r'''
+@JsonSerializable()
+class CollectionArguments {
+  @v.BoxCodec(e.parseInt, k.Statics.write,
+      config: (true, scale: 2.0, offset: null))
+  final List<v.Box> items;
+  @v.BoxCodec(k.parseInt, e.Statics.write,
+      config: (true, scale: 3.0, offset: null))
+  final Map<String, v.Box> entries;
+  CollectionArguments(this.items, this.entries);
+  factory CollectionArguments.fromJson(Map<String, dynamic> json) =>
+      _$CollectionArgumentsFromJson(json);
+  Map<String, dynamic> toJson() => _$CollectionArgumentsToJson(this);
+}
+''',
+    runtimeCheck: r'''
+final decoded = CollectionArguments.fromJson({
+  'items': ['5'],
+  'entries': {'a': '4'},
+});
+checkEquals(decoded.toJson(), {
+  'items': ['10'],
+  'entries': {'a': '12'},
+});
 ''',
   ),
   const CodegenCase(
@@ -657,7 +827,11 @@ void main() {
       generator: JsonSerializableGenerator(),
       imports: _imports,
       preamble: _preamble,
-      auxiliaryFiles: const {'helpers.dart': _helpers, 'base.dart': _base},
+      auxiliaryFiles: const {
+        'helpers.dart': _helpers,
+        'base.dart': _base,
+        'presets.dart': _helpers,
+      },
       cases: _cases,
     );
     expect(report.issues, isEmpty);
