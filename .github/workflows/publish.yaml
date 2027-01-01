@@ -12,7 +12,7 @@ jobs:
     if: ${{ github.repository_owner == 'google' }}
     permissions:
       id-token: write
-    uses: dart-lang/setup-dart/.github/workflows/publish.yml@40657d0d0732d6fd3809f5841380e7519e355b50 # main
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@cee4e449d4fea02e63936d7de06aebedcd436e91 # main
     with:
       working-directory: '{package}'
       use-flutter: false
